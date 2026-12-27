@@ -1,0 +1,12 @@
+[
+  {
+    "id": "h-b71b56ee7ad80984-cdbbd248-56ee",
+    "name": "house-node-01",
+    "host": "rog (windows 11)",
+    "endpoint": "stdio://",
+    "status": "active",
+    "credential": "f9996454929741145814ba7048f51111ab0ece6092a288208f092a9fa58d368e",
+    "last_heartbeat": 1798379200.5751712,
+    "created_at": "2026-12-27T13:46:40Z"
+  }
+]
