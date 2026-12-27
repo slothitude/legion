@@ -209,6 +209,54 @@ pub const MEMBER_TYPES: [&str; 4] = ["native", "external", "remote", "service"];
 pub const PRESENCE_SELF: [&str; 6] = ["registered", "provisioning", "online", "busy", "idle", "unavailable"];
 pub const ADMIN_STATES: [&str; 3] = ["suspended", "revoked", "failed"];
 
+// ---- Brain profiles (Master Spec §12) ---------------------------------------
+//
+// A model is not a member; a model is a resource a member may use. The
+// profile is member-owned CONFIGURATION: which model(s) the member may use,
+// in which mode, through which interface, and what to do when the primary is
+// unavailable. It rides on the member — it never defines the member: changing
+// the model never changes the member's identity. Big-LLM stays an EXTERNAL
+// gateway (integrated, never absorbed); the profile points at models, it
+// does not embed the gateway.
+
+/// mode ∈ one_shot|agent|vision
+pub const BRAIN_MODES: [&str; 3] = ["one_shot", "agent", "vision"];
+/// fallback policy ∈ stop|next|loop
+pub const BRAIN_FALLBACKS: [&str; 3] = ["stop", "next", "loop"];
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BrainProfile {
+    /// primary model — "" = none set (the member runs on designation only)
+    #[serde(default)]
+    pub primary: String,
+    /// alternative models, tried per the fallback policy
+    #[serde(default)]
+    pub alternatives: Vec<String>,
+    /// one_shot | agent | vision (default one_shot)
+    #[serde(default = "default_brain_mode")]
+    pub mode: String,
+    /// interface binding — "" = auto
+    #[serde(default)]
+    pub interface: String,
+    /// stop | next | loop (default stop)
+    #[serde(default = "default_brain_fallback")]
+    pub fallback: String,
+}
+fn default_brain_mode() -> String { "one_shot".into() }
+fn default_brain_fallback() -> String { "stop".into() }
+
+impl Default for BrainProfile {
+    fn default() -> Self {
+        BrainProfile {
+            primary: String::new(),
+            alternatives: Vec::new(),
+            mode: default_brain_mode(),
+            interface: String::new(),
+            fallback: default_brain_fallback(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Member {
     pub id: String,
@@ -233,6 +281,12 @@ pub struct Member {
     #[serde(default)] pub parent_id: String,
     #[serde(default)] pub fingerprint_sig: String,
     #[serde(default)] pub personality: std::collections::BTreeMap<String, String>,
+    // Brain profile (Master Spec §12): a model is not a member; a model is a
+    // resource a member may use. Serde defaults keep every pre-profile
+    // members.json loadable byte-for-byte unchanged — an absent profile
+    // loads as {primary "", alternatives [], mode one_shot, interface "",
+    // fallback stop}.
+    #[serde(default)] pub brain_profile: BrainProfile,
 }
 fn default_type() -> String { "native".into() }
 fn default_registered() -> String { "registered".into() }
@@ -828,6 +882,7 @@ impl Store {
                 created_at: now_iso(), last_heartbeat: 0.0,
                 parent_id: String::new(), fingerprint_sig: String::new(),
                 personality: Default::default(),
+                brain_profile: Default::default(),
             });
         }
         self.write_members()?;

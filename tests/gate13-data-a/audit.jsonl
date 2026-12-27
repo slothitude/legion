@@ -1,0 +1,8 @@
+{"ts":"2026-12-27T18:18:59Z","kind":"seed","detail":"house-node-01 registered with 3 founding members"}
+{"ts":"2026-12-27T18:18:59Z","kind":"harness","detail":"harness registered: gate13-harness-1798395539 (credential issued, hashed at rest)"}
+{"ts":"2026-12-27T18:18:59Z","kind":"assimilate","detail":"member registered: G13Brain-1798395539 (native) under harness h-118a37600cf0fe1c-fa5d5278-3760"}
+{"ts":"2026-12-27T18:18:59Z","kind":"brain-profile-set","detail":"brain profile set for G13Brain-1798395539 (m-11b205e9291e604e-fcbc5d34-05e9): primary 'lfm3-omni-2b' · 2 alternative(s) · mode agent · interface '' · fallback next — the model is a resource; identity untouched"}
+{"ts":"2026-12-27T18:18:59Z","kind":"assimilate","detail":"member registered: G13Foreign-1798395539 (native) under harness h-118a37600cf0fe1c-fa5d5278-3760"}
+{"ts":"2026-12-27T18:19:05Z","kind":"assimilate","detail":"member registered: G13Exec-1798395539-1-1 (native) under harness h-118a37600cf0fe1c-fa5d5278-3760"}
+{"ts":"2026-12-27T18:19:05Z","kind":"assimilate","detail":"member registered: G13Exec-1798395539-1-2 (native) under harness h-118a37600cf0fe1c-fa5d5278-3760"}
+{"ts":"2026-12-27T18:19:05Z","kind":"brain-profile-set","detail":"brain profile set for G13Exec-1798395539-1-1 (m-bd01ffa64c7559fe-4d5ebd44-ffa6): primary 'lfm3-omni-2b' · 0 alternative(s) · mode agent · interface '' · fallback stop — the model is a resource; identity untouched"}

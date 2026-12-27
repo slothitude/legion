@@ -1,0 +1,22 @@
+[
+  {
+    "id": "h-118a37600cf0fe1c-fa5d5278-3760",
+    "name": "gate13-harness-1798395539",
+    "host": "",
+    "endpoint": "",
+    "status": "active",
+    "credential": "c69417891ec1a0005b2d5612471b6afe9e4d25438f0b60ebd98eae87f2587663",
+    "last_heartbeat": 1798395539.379546,
+    "created_at": "2026-12-27T18:18:59Z"
+  },
+  {
+    "id": "h-109e1e4b2420601c-f7056610-1e4b",
+    "name": "house-node-01",
+    "host": "rog (windows 11)",
+    "endpoint": "stdio://",
+    "status": "active",
+    "credential": "d1a8ac3bd12c1eba096b849b9ee96e057e0d50c24eae40600219ff3d72f31a0e",
+    "last_heartbeat": 1798395539.3234704,
+    "created_at": "2026-12-27T18:18:59Z"
+  }
+]
