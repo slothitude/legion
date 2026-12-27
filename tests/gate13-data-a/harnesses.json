@@ -1,22 +1,22 @@
 [
   {
-    "id": "h-118a37600cf0fe1c-fa5d5278-3760",
-    "name": "gate13-harness-1798395539",
+    "id": "h-cb55f02becc9e4f7-5ad00398-f02b",
+    "name": "gate13-harness-1798397134",
     "host": "",
     "endpoint": "",
     "status": "active",
-    "credential": "c69417891ec1a0005b2d5612471b6afe9e4d25438f0b60ebd98eae87f2587663",
-    "last_heartbeat": 1798395539.379546,
-    "created_at": "2026-12-27T18:18:59Z"
+    "credential": "2e9430f0fce7b5a53b31213c026e1670acdd74e64ea0d637ff7db43b94a1af57",
+    "last_heartbeat": 1798397134.4305441,
+    "created_at": "2026-12-27T18:45:34Z"
   },
   {
-    "id": "h-109e1e4b2420601c-f7056610-1e4b",
+    "id": "h-d149e0ab294a8155-3b7272d8-e0ab",
     "name": "house-node-01",
     "host": "rog (windows 11)",
     "endpoint": "stdio://",
     "status": "active",
-    "credential": "d1a8ac3bd12c1eba096b849b9ee96e057e0d50c24eae40600219ff3d72f31a0e",
-    "last_heartbeat": 1798395539.3234704,
-    "created_at": "2026-12-27T18:18:59Z"
+    "credential": "c30d940ffca04aaef8253ed2e492348ac08f4c9800fb8b42143a268ccd94a9f1",
+    "last_heartbeat": 1798397133.9043255,
+    "created_at": "2026-12-27T18:45:33Z"
   }
 ]

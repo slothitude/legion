@@ -2546,6 +2546,23 @@ fn handle_api(
             shared.bump();
             respond_json(stream, 200, &json!({ "ok": true, "status": new_status }));
         }
+        // ---- evidence chain head (8.5): the one-chain status ------------------
+        ("GET", "evidence", "head", "") => {
+            if !admin {
+                err_json(stream, 403, "admin only");
+                return Ok(());
+            }
+            let st = shared.store.lock().unwrap();
+            respond_json(stream, 200, &json!({
+                "ok": true,
+                "verified": st.evidence_tamper.is_none(),
+                "seq": st.evidence_seq,
+                "head": st.evidence_head,
+                "tamper": st.evidence_tamper,
+                "legacy_pre_chain": st.evidence_legacy,
+                "law": "hash = sha256(prev|seq|ts|kind|detail) over every audited action; tamper is named and never silently healed"
+            }));
+        }
         // ---- approvals (5.4): admin queue over approval.request mail ----------
         ("GET", "approvals", "", "") => {
             if !admin {
@@ -4448,6 +4465,26 @@ fn main() -> Result<()> {
     }
     let mut store = Store::load(&data)?;
     store.seed_if_empty()?;
+    // 8.5: the evidence chain announces its state on every boot
+    match &store.evidence_tamper {
+        Some(t) => println!(
+            "[evidence] TAMPER DETECTED: {} — the chain continues from the last good record ({})",
+            t,
+            if store.evidence_seq > 0 {
+                format!("seq {} head {}…", store.evidence_seq, &store.evidence_head[..8])
+            } else {
+                "no good records".into()
+            }),
+        None => println!(
+            "[evidence] chain verified: {} records{} · head {}…",
+            store.evidence_seq,
+            if store.evidence_legacy > 0 {
+                format!(" (+{} legacy pre-chain)", store.evidence_legacy)
+            } else {
+                String::new()
+            },
+            &store.evidence_head[..store.evidence_head.len().min(8)]),
+    }
     // collective bus (Phase 2): optional — the directory runs fine without it
     let (bus, bus_rx): (Option<Arc<Bus>>, Option<std::sync::mpsc::Receiver<(String, String)>>) =
         match nats_url.as_ref() {
