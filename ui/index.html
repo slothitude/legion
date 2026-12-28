@@ -215,11 +215,7 @@
       <div class="live"><span class="dot" id="liveDot"></span><span id="liveTxt">collective online</span></div>
     </div>
     <div class="navtitle">SCREENS</div>
-    <button data-v="collective" class="screen on">Collective</button>
-    <button data-v="work" class="screen">Work</button>
-    <button data-v="members" class="screen">Members</button>
-    <button data-v="contracts" class="screen">Contracts</button>
-    <button data-v="evidence" class="screen">Evidence</button>
+    <div id="screenNav"></div>
     <div class="navfoot">
       <div class="tok" id="tokState"></div>
       <button data-v="settings" id="settingsBtn">Settings</button>
@@ -282,13 +278,17 @@ function bootProbe(stage) {
       " top@center=" + ((() => { const t = document.elementFromPoint(
           window.innerWidth / 2, window.innerHeight / 2);
           return t ? (t.id || t.className || t.tagName) : "none"; })()) +
+      " view=" + (typeof state !== "undefined" ? state.view : "?") +
+      " tok=[" + (document.getElementById("tokState")?.textContent || "?").trim() + "]" +
       " stage=" + stage;
   } catch (_) {}
 }
 bootProbe("script-top");
 // the probe must LIVE: re-stamp every second so the modal's class is always
-// current testimony, never a stale snapshot
-setInterval(() => bootProbe("tick"), 1000);
+// current testimony, never a stale snapshot; the admin badge re-probes every
+// 5s so a transient failure self-heals instead of lying forever
+let probeTick = 0;
+setInterval(() => { bootProbe("tick"); if (++probeTick % 5 === 0) { try { tokState(); } catch (_) {} } }, 1000);
 // ?settings=1 — open the settings modal straight from the URL, wired before
 // any other boot code can fail (the operator's direct path to authority)
 if (new URLSearchParams(location.search).get("settings") === "1") {
@@ -547,10 +547,10 @@ function workCard(w) {
 }
 
 // ---------------- screens ----------------
-const views = {
+const SCREENS = {
 
   // ---- 1 · Collective — Legion's own room -------------------------------
-  async collective() {
+  collective: { title: "Collective", render: async function() {
     const q = $("#kq")?.value || "";
     const [statsR, execH, execS, knowR] = await Promise.all([
       tget("/v1/stats"), tget("/v1/executive/history"),
@@ -643,10 +643,10 @@ const views = {
       </div></details>`;
     $("#kq").onchange = () => views.collective();
     if (state.stick) { view.scrollTop = view.scrollHeight; state.stick = false; }
-  },
+  } },
 
   // ---- 2 · Work — projects, loops, every task ---------------------------
-  async work() {
+  work: { title: "Work", render: async function() {
     const [conR, taskR, discR, execS] = await Promise.all([
       tget("/v1/contracts"), tget("/v1/tasks"), tget("/v1/discovery"), tget("/v1/executive/state"),
     ]);
@@ -724,10 +724,10 @@ const views = {
         <button class="btn" onclick="createTask()">Create</button>
       </form>
       <div class="err" id="tErr"></div>`;
-  },
+  } },
 
   // ---- 3 · Members — the bodies of the collective ------------------------
-  async members() {
+  members: { title: "Members", render: async function() {
     const q = $("#dq")?.value || "";
     const cap = $("#dcap")?.value || "";
     const [discR, taskR, hR, eR, pR, trustR] = await Promise.all([
@@ -868,10 +868,10 @@ const views = {
       </div></details>`;
     $("#dq").onchange = () => views.members();
     $("#dcap").onchange = () => views.members();
-  },
+  } },
 
   // ---- 4 · Contracts — governance as first-class workspace ---------------
-  async contracts() {
+  contracts: { title: "Contracts", render: async function() {
     const [conR, discR, execH, constR] = await Promise.all([
       tget("/v1/contracts"), tget("/v1/discovery"), tget("/v1/executive/history"),
       tget("/v1/constitution"),
@@ -900,7 +900,7 @@ const views = {
       ? `<tr class="mono" style="opacity:.45"><td>${esc(r.id)}</td><td><s>${esc(r.title)}</s></td>
          <td>superseded ${esc((r.superseded_at || "").slice(0, 10))}</td></tr>`
       : `<tr><td class="mono">${esc(r.id)}</td>
-         <td>${r.protected ? "—š– " : ""}<b>${esc(r.title)}</b><div class="obj" style="opacity:.7">${esc(r.text)}</div></td>
+         <td>${r.protected ? "⚖ " : ""}<b>${esc(r.title)}</b><div class="obj" style="opacity:.7">${esc(r.text)}</div></td>
          <td><span class="pill">${esc(r.kind)}</span>${r.protected ? ' <span class="pill" title="changes only by owner decision with evidence">protected</span>' : ""}
          <div class="mono" style="color:var(--faint);font-size:.75rem">binds: ${(r.applies_to || []).join(", ")}</div></td></tr>`;
     const constBlock = !conData
@@ -1008,10 +1008,10 @@ const views = {
         </form>
         <div class="err" id="cErr"></div>
       </div></details>`;
-  },
+  } },
 
   // ---- 5 · Evidence — approvals · ledger · audit · comms ------------------
-  async evidence() {
+  evidence: { title: "Evidence", render: async function() {
     const [apR, execH, actR] = await Promise.all([
       tget("/v1/approvals"), tget("/v1/executive/history"), tget("/v1/activity"),
     ]);
@@ -1071,8 +1071,18 @@ const views = {
       </div></details>`;
     const drawer = document.querySelector("#commsBody")?.parentElement;
     if (drawer) drawer.addEventListener("toggle", () => { if (drawer.open) renderComms(); });
-  },
+  } },
 };
+
+// THE REGISTRY LAW (v2): the nav rail is generated from SCREENS — a screen
+// is one entry here, never a nav edit.
+Object.entries(SCREENS).forEach(([id, s]) => {
+  const b = document.createElement("button");
+  b.className = "screen";
+  b.dataset.v = id;
+  b.textContent = s.title;
+  $("#screenNav").appendChild(b);
+});
 
 // Work-screen project card: nested loops + quick lifecycle actions
 function projectCard(c, children) {
@@ -1522,7 +1532,7 @@ function forgetToken() {
 }
 
 // ---------------- shell ----------------
-async function refresh() { try { await views[state.view](); } catch (e) {
+async function refresh() { try { await SCREENS[state.view].render(); } catch (e) {
   view.innerHTML = `<div class="empty">${esc(degradeMsg(e))}<br><span class="mono">set the admin token in Settings (left nav bottom) for admin views</span></div>`; } }
 function go(v) {
   if (v === "settings") { openSettings(); return; }
@@ -1534,7 +1544,7 @@ function go(v) {
 }
 window.addEventListener("hashchange", () => {
   const v = location.hash.slice(1);
-  if (v && v !== state.view && ["collective", "work", "members", "contracts", "evidence"].includes(v)) go(v);
+  if (v && v !== state.view && SCREENS[v]) go(v);
 });
 document.querySelectorAll("#nav button[data-v]").forEach(b => b.onclick = () => go(b.dataset.v));
 $("#cmdForm").addEventListener("submit", e => { e.preventDefault(); legionSay($("#cmdIn").value); });
@@ -1543,8 +1553,9 @@ tokState();
 // the settings modal — deep-linkable like every screen
 {
   const v = location.hash.slice(1);
-  if (["work", "members", "contracts", "evidence"].includes(v)) go(v);
   if (v === "settings") { openSettings(); history.replaceState(null, "", location.pathname); }
+  else if (SCREENS[v] && v !== state.view) go(v);
+  else document.querySelectorAll("#nav button.screen").forEach(x => x.classList.toggle("on", x.dataset.v === state.view));
 }
 refresh();
 railRefresh();
