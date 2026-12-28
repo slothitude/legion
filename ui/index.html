@@ -260,6 +260,11 @@
 
 <script>
 const $ = s => document.querySelector(s);
+// ?reset=1 — the operator's escape hatch: wipe session state, reload clean
+if (new URLSearchParams(location.search).get("reset") === "1") {
+  try { localStorage.clear(); } catch (_) {}
+  location.replace(location.pathname);
+}
 const view = $("#view");
 const state = {
   view: "collective",
@@ -1314,11 +1319,27 @@ function openSettings() {
   $("#settingsModal").classList.remove("hidden");
 }
 function closeSettings() { $("#settingsModal").classList.add("hidden"); }
-// the modal obeys Escape and an outside click — using it proved both missing
+// the modal obeys Escape, an outside click, and delegated buttons —
+// inline onclick wiring proved fragile on the operator's machine
 document.addEventListener("keydown", e => {
-  if (e.key === "Escape" && !$("#settingsModal").classList.contains("hidden")) closeSettings();
+  if (e.key === "Escape") { const m = document.querySelector("#settingsModal"); if (m && !m.classList.contains("hidden")) m.classList.add("hidden"); }
 });
-$("#settingsModal").addEventListener("mousedown", e => { if (e.target.id === "settingsModal") closeSettings(); });
+document.addEventListener("click", e => {
+  const t = e.target.closest ? e.target.closest("#settingsModal button") : null;
+  if (!t) return;
+  const label = t.textContent.trim();
+  if (label === "close") { document.querySelector("#settingsModal").classList.add("hidden"); }
+  else if (label === "save token") { saveToken(); }
+}, true);
+window.addEventListener("error", e => {
+  let el = document.querySelector("#bootErr");
+  if (!el) {
+    el = document.createElement("div"); el.id = "bootErr";
+    el.style.cssText = "position:fixed;bottom:34px;left:0;right:0;z-index:9999;background:#5b1d1d;color:#ffd9d9;font:12px monospace;padding:6px 12px";
+    document.body.appendChild(el);
+  }
+  el.textContent = "UI ERROR: " + (e.message || "unknown") + " @ " + (e.filename || "") + ":" + (e.lineno || "?");
+});
 function saveToken() {
   state.token = $("#tokIn").value.trim();
   localStorage.setItem("legion_token", state.token);
@@ -1326,7 +1347,13 @@ function saveToken() {
   tokState();
   refresh(); railRefresh();
 }
-function tokState() { $("#tokState").textContent = state.token ? "● admin token set" : "○ no token — admin lanes dim"; }
+function tokState() {
+  if (state.token) { $("#tokState").textContent = "● admin token set"; return; }
+  // loopback trust: on the sovereign host no token is needed — prove it
+  tget("/v1/stats").then(r => {
+    $("#tokState").textContent = r.ok ? "● admin by this machine" : "○ no token — admin lanes dim";
+  }).catch(() => { $("#tokState").textContent = "○ no token — admin lanes dim"; });
+}
 
 // ---------------- shell ----------------
 async function refresh() { try { await views[state.view](); } catch (e) {

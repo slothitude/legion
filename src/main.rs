@@ -717,7 +717,13 @@ fn handle_api(
     {
         return federation_manifest(shared, stream);
     }
-    let Some(principal) = authenticate(shared, headers) else {
+    let Some(principal) = authenticate(shared, headers).or_else(|| {
+        // loopback trust: the operator ON this machine IS the sovereign.
+        // No login wall on their own host — the token still guards the LAN.
+        let loopback = stream.peer_addr().ok()
+            .map(|a| a.ip().is_loopback()).unwrap_or(false);
+        if loopback { Some(Principal::Admin) } else { None }
+    }) else {
         err_json(stream, 401, "authentication required (Bearer admin-token / harness-cred / member-cred)");
         return Ok(());
     };
@@ -826,7 +832,11 @@ fn handle_api(
         // collective as a provider. Auth: admin or member bearer (member needs
         // a message grant to the target — default-deny still rules).
         ("POST", "chat", "completions", "") => {
-            let Some(principal) = authenticate(shared, headers) else {
+            let Some(principal) = authenticate(shared, headers).or_else(|| {
+                let loopback = stream.peer_addr().ok()
+                    .map(|a| a.ip().is_loopback()).unwrap_or(false);
+                if loopback { Some(Principal::Admin) } else { None }
+            }) else {
                 err_json(stream, 401, "authentication required (Bearer admin-token / member-cred)");
                 return Ok(());
             };
