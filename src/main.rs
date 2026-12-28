@@ -2722,6 +2722,115 @@ fn handle_api(
             shared.bump();
             respond_json(stream, 201, &json!({ "ok": true, "approval_id": aid, "state": "repeal proposed — nothing changes until approval" }));
         }
+        // ---- the trust profile (§12): the owner's model policy as data -----
+        ("GET", "trust", "", "") => {
+            let st = shared.store.lock().unwrap();
+            let annotate = |m: &store::Member| {
+                let model = if m.brain_profile.primary.is_empty() { &m.model } else { &m.brain_profile.primary };
+                let entry = st.trust.entry_for(model);
+                json!({
+                    "member_id": m.id, "name": m.name, "model": model,
+                    "tier": entry.map(|e| e.tier.clone()).unwrap_or_else(|| "unknown".into()),
+                    "refuses_education": entry.map(|e| e.refuses_education).unwrap_or(false),
+                })
+            };
+            let mut members: Vec<&store::Member> = st.members.values().collect();
+            members.sort_by(|a, b| a.name.cmp(&b.name));
+            respond_json(stream, 200, &json!({
+                "ok": true,
+                "policy": st.trust,
+                "law": "trust orders WORK selection; it never reorders the collective's brain designation",
+                "education": "model-development-education is a testable capability; members on a provider that refuses it are not selected for it",
+                "members": members.iter().map(|m| annotate(m)).collect::<Vec<_>>(),
+            }));
+        }
+        ("PATCH", "trust", "", "") => {
+            if !admin {
+                err_json(stream, 403, "the trust policy is owner policy — admin only");
+                return Ok(());
+            }
+            let name = body_v.get("name").and_then(|x| x.as_str()).unwrap_or("").to_string();
+            let mut st = shared.store.lock().unwrap();
+            let Some(entry) = st.trust.entries.iter_mut().find(|e| e.name == name) else {
+                err_json(stream, 404, "no such trust entry (local|open|claude|proprietary)");
+                return Ok(());
+            };
+            if let Some(t) = body_v.get("tier").and_then(|x| x.as_str()) {
+                if !store::TRUST_TIERS.contains(&t) {
+                    err_json(stream, 400, "tier must be preferred|evaluated|optional|refused");
+                    return Ok(());
+                }
+                entry.tier = t.into();
+            }
+            if let Some(b) = body_v.get("refuses_education").and_then(|x| x.as_bool()) {
+                entry.refuses_education = b;
+            }
+            if let Some(n) = body_v.get("note").and_then(|x| x.as_str()) {
+                entry.note = n.into();
+            }
+            let after = entry.clone();
+            st.write_trust()?;
+            st.audit("trust-policy-set", &format!(
+                "trust entry '{}' -> tier {} refuses_education {} — owner policy",
+                after.name, after.tier, after.refuses_education))?;
+            drop(st);
+            shared.bump();
+            respond_json(stream, 200, &json!({ "ok": true, "entry": after }));
+        }
+        // ---- the selection query (§12 lifecycle, step 2-3 as data): who can
+        // do this work, in trust order, with every exclusion named ----------
+        ("POST", "selection", "", "") => {
+            if !admin {
+                err_json(stream, 403, "admin only");
+                return Ok(());
+            }
+            let cap = body_v.get("capability").and_then(|x| x.as_str()).unwrap_or("").trim().to_string();
+            let mut st = shared.store.lock().unwrap();
+            let education_work = cap == "model-development-education";
+            let mut picked: Vec<(usize, Value)> = Vec::new();
+            let mut excluded: Vec<Value> = Vec::new();
+            let mut members: Vec<&store::Member> = st.members.values().collect();
+            members.sort_by(|a, b| a.name.cmp(&b.name));
+            for m in members {
+                if m.admin_status == "revoked" {
+                    excluded.push(json!({ "member_id": m.id, "name": m.name,
+                        "reason": "revoked — the immune system's final word" }));
+                    continue;
+                }
+                let model = if m.brain_profile.primary.is_empty() { m.model.clone() } else { m.brain_profile.primary.clone() };
+                let has_cap = cap.is_empty() || m.capabilities.iter().any(|c| c == &cap);
+                if !has_cap {
+                    excluded.push(json!({ "member_id": m.id, "name": m.name,
+                        "model": model, "reason": format!("capability '{cap}' absent — an absent permission is not a permission") }));
+                    continue;
+                }
+                match trust_select_rank(&st, m, education_work) {
+                    Some(rank) => picked.push((rank, json!({
+                        "member_id": m.id, "name": m.name, "model": model,
+                        "tier": st.trust.entry_for(&model).map(|e| e.tier.clone()).unwrap_or_else(|| "unknown".into()),
+                        "rank": rank,
+                    }))),
+                    None => {
+                        let reason = if education_work {
+                            "provider refuses model-development education (trust profile)".to_string()
+                        } else {
+                            "provider on a refused trust tier".to_string()
+                        };
+                        excluded.push(json!({ "member_id": m.id, "name": m.name,
+                            "model": model, "reason": reason }));
+                    }
+                }
+            }
+            picked.sort_by(|a, b| a.0.cmp(&b.0));
+            let selected: Vec<Value> = picked.into_iter().map(|(_, v)| v).collect();
+            let (s_count, e_count) = (selected.len(), excluded.len());
+            respond_json(stream, 200, &json!({
+                "ok": true, "capability": cap, "education_work": education_work,
+                "selected": selected, "excluded": excluded,
+                "law": "trust orders work selection; designation of the collective brain is untouched",
+                "counts": { "selected": s_count, "excluded": e_count },
+            }));
+        }
         // ---- approvals -------------------------------------------------------
         ("GET", "approvals", "", "") => {
             if !admin {
@@ -3451,6 +3560,29 @@ fn extract_json_object(text: &str) -> Option<Value> {
         return None;
     }
     serde_json::from_str(&text[s..=e]).ok()
+}
+
+/// Trust-aware candidate selection (§12): a member is selectable when their
+/// effective model (brain profile primary, else Member.model) is not on a
+/// REFUSED trust tier, and — when the work is model-development education —
+/// when their provider does not refuse the education. Rank = trust tier
+/// (preferred < evaluated < optional; unknown ranks last, honestly unranked).
+/// Returns None when the member is excluded.
+fn trust_select_rank(st: &Store, m: &Member, education_work: bool) -> Option<usize> {
+    let model = if m.brain_profile.primary.is_empty() {
+        m.model.as_str()
+    } else {
+        m.brain_profile.primary.as_str()
+    };
+    let entry = st.trust.entry_for(model);
+    if education_work && entry.map(|e| e.refuses_education).unwrap_or(false) {
+        return None;
+    }
+    let rank = st.trust.rank_of(model).unwrap_or(3); // unknown: last, honestly
+    if rank == usize::MAX || st.trust.entry_for(model).map(|e| e.tier == "refused").unwrap_or(false) {
+        return None;
+    }
+    Some(rank)
 }
 
 /// The executive brain: the member carrying the "executive" capability.
@@ -4550,17 +4682,25 @@ fn legion_undertake(shared: &Arc<Shared>, body: &Value) -> Result<TickOutcome> {
         let mut phase_rows: Vec<Value> = Vec::new();
         for (i, cid) in child_ids.iter().enumerate() {
             let (pt, cap, desc) = phases[i].clone();
-            let mut cands: Vec<&Member> = st.members.values()
+            let education_work = cap == "model-development-education";
+            let mut cands: Vec<(&Member, usize)> = st.members.values()
                 .filter(|m| m.id != brain_id && m.admin_status != "revoked")
                 .filter(|m| cap.is_empty() || m.capabilities.iter().any(|c| c == &cap))
+                // §12 trust profile: refused providers are not selected;
+                // education work never lands on a provider that refuses it
+                .filter_map(|m| trust_select_rank(&st, m, education_work)
+                    .map(|rank| (m, rank)))
                 .collect();
-            cands.sort_by(|a, b| b.available().cmp(&a.available())
-                .then_with(|| a.name.cmp(&b.name)));
-            let Some((mid, mname)) = cands.first()
-                .map(|m| (m.id.clone(), m.name.clone())) else {
+            cands.sort_by(|a, b| b.0.available().cmp(&a.0.available())
+                // trust tier orders equals: preferred first, unknown last
+                .then_with(|| a.1.cmp(&b.1))
+                .then_with(|| a.0.name.cmp(&b.0.name)));
+            let Some(((mid, mname), _rank)) = cands.first()
+                .map(|(m, r)| ((m.id.clone(), m.name.clone()), *r)) else {
                 phase_rows.push(json!({ "contract_id": cid, "title": pt,
                     "status": "active", "assigned": false,
                     "reason": if cap.is_empty() { "no member available".to_string() }
+                              else if education_work { format!("no member with capability {cap} on a provider that permits it (trust profile)") }
                               else { format!("no member with capability {cap}") } }));
                 continue;
             };

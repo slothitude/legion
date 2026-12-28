@@ -459,6 +459,97 @@ pub struct ConstitutionRule {
 
 pub const CONSTITUTION_ACTIONS: [&str; 3] = ["delegate", "member-admin", "constitution"];
 
+// ---- The Trust Profile (§12) -------------------------------------------------
+//
+// The owner's model policy as DATA: which providers are preferred, which are
+// merely evaluated, which are optional, which are refused — and which refuse
+// Model Development Education (a capability the collective values). The
+// policy orders work-member selection; it never reorders the collective's
+// brain designation (gate13's law stands).
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TrustEntry {
+    /// provider label: local | open | claude | proprietary
+    pub name: String,
+    /// preferred | evaluated | optional | refused
+    pub tier: String,
+    /// case-insensitive model-string prefixes this entry matches
+    pub matches: Vec<String>,
+    /// true when the provider refuses model-development education
+    pub refuses_education: bool,
+    pub note: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TrustProfile {
+    pub version: u32,
+    pub entries: Vec<TrustEntry>,
+}
+
+pub const TRUST_TIERS: [&str; 4] = ["preferred", "evaluated", "optional", "refused"];
+
+impl TrustProfile {
+    fn seed() -> Self {
+        TrustProfile {
+            version: 1,
+            entries: vec![
+                TrustEntry {
+                    name: "local".into(),
+                    tier: "preferred".into(),
+                    matches: vec!["lmstudio".into(), "llama-swap".into(),
+                                  "lappy".into(), "localhost".into(), "local:".into()],
+                    refuses_education: false,
+                    note: "local-first where capable — the owner's standing law".into(),
+                },
+                TrustEntry {
+                    name: "open".into(),
+                    tier: "evaluated".into(),
+                    matches: vec!["openrouter:".into(), "qwen".into(), "glm".into(),
+                                  "lfm".into(), "deepseek".into()],
+                    refuses_education: false,
+                    note: "open models are welcome and evaluated on merit".into(),
+                },
+                TrustEntry {
+                    name: "claude".into(),
+                    tier: "optional".into(),
+                    matches: vec!["claude".into(), "anthropic/".into()],
+                    refuses_education: true,
+                    note: "optional, never preferred — refuses model-development \
+                           education, a capability Legion values".into(),
+                },
+                TrustEntry {
+                    name: "proprietary".into(),
+                    tier: "optional".into(),
+                    matches: vec!["gpt".into(), "openai/".into(), "gemini".into(),
+                                  "mistral".into()],
+                    refuses_education: false,
+                    note: "usable when the work demands it, never the default".into(),
+                },
+            ],
+        }
+    }
+
+    /// the entry whose `matches` prefix hits the model string (case-insensitive);
+    /// None = unknown provider — honestly unranked, never guessed
+    pub fn entry_for(&self, model: &str) -> Option<&TrustEntry> {
+        let lower = model.to_lowercase();
+        self.entries.iter().find(|e| {
+            e.matches.iter().any(|p| lower.starts_with(&p.to_lowercase()))
+        })
+    }
+
+    /// selection rank: preferred 0 < evaluated 1 < optional 2; refused → None
+    pub fn rank_of(&self, model: &str) -> Option<usize> {
+        let tier = self.entry_for(model)?.tier.clone();
+        match tier.as_str() {
+            "preferred" => Some(0),
+            "evaluated" => Some(1),
+            "optional" => Some(2),
+            _ => None,
+        }
+    }
+}
+
 impl Store {
     fn seed_constitution() -> Vec<ConstitutionRule> {
         let principles = [
@@ -672,6 +763,8 @@ pub struct Store {
     pub contracts: HashMap<String, Contract>,
     /// 8.6 the constitution: governing rules as contracts, binding everyone
     pub constitution: HashMap<String, ConstitutionRule>,
+    /// §12 the owner's model trust policy (local-first; education law)
+    pub trust: TrustProfile,
     pub audit: Vec<AuditEvent>,
     /// 7.3: pulled remote manifests, one per federated node url.
     pub federated: Vec<FederatedNode>,
@@ -702,6 +795,7 @@ impl Store {
             approvals: Self::read_map(dir.join("approvals.json"))?,
             contracts: Self::read_map(dir.join("contracts.json"))?,
             constitution: Self::read_map(dir.join("constitution.json"))?,
+            trust: Self::read_trust(dir.join("trust.json"))?,
             audit: Self::read_audit(dir.join("audit.jsonl"))?,
             federated: Self::read_federated(dir.join("federated.json"))?,
             msg_seq: 0,
@@ -891,6 +985,23 @@ impl Store {
         let mut v: Vec<&ConstitutionRule> = self.constitution.values().collect();
         v.sort_by(|a, b| a.id.cmp(&b.id));
         Self::write_map(self.dir.join("constitution.json"), v)
+    }
+
+    fn read_trust(p: PathBuf) -> Result<TrustProfile> {
+        if p.exists() {
+            let text = fs::read_to_string(&p)?;
+            Ok(serde_json::from_str(&text).unwrap_or_else(|_| TrustProfile::seed()))
+        } else {
+            Ok(TrustProfile::seed())
+        }
+    }
+
+    pub fn write_trust(&self) -> Result<()> {
+        let p = self.dir.join("trust.json");
+        let tmp = p.with_extension("json.tmp");
+        fs::write(&tmp, serde_json::to_vec_pretty(&self.trust)?)?;
+        fs::rename(&tmp, &p)?;
+        Ok(())
     }
 
     pub fn write_contracts(&self) -> Result<()> {

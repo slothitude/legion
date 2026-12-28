@@ -1,12 +1,12 @@
 [
   {
-    "id": "h-d0d261c3a0d5c4b6-24c3cf20-61c3",
+    "id": "h-2d5a9b6d80a9959f-1abfc1bc-9b6d",
     "name": "house-node-01",
     "host": "rog (windows 11)",
     "endpoint": "stdio://",
     "status": "active",
-    "credential": "144d7c508acd6e98504aff4179f1c26ad5f64a13f055b7d3c08cfb92099133bd",
-    "last_heartbeat": 1798450790.5502012,
-    "created_at": "2026-12-28T09:39:50Z"
+    "credential": "9df157f2b68c20d47b0fa1ba14a8498685197f9277b120795f9411c2c6cee3e7",
+    "last_heartbeat": 1798451507.6417048,
+    "created_at": "2026-12-28T09:51:47Z"
   }
 ]

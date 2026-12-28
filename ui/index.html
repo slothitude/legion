@@ -666,13 +666,30 @@ const views = {
   async members() {
     const q = $("#dq")?.value || "";
     const cap = $("#dcap")?.value || "";
-    const [discR, taskR, hR, eR, pR] = await Promise.all([
+    const [discR, taskR, hR, eR, pR, trustR] = await Promise.all([
       tget(`/v1/discovery?name=${encodeURIComponent(q)}&capability=${encodeURIComponent(cap)}`),
       tget("/v1/tasks"), tget("/v1/harnesses"), tget("/v1/environments"), tget("/v1/permissions"),
+      tget("/v1/trust"),
     ]);
     if (discR.ok && discR.items.length) state.people = discR.items;
     const opts = discR.items.map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join("");
     const isActive = t => !["completed", "failed", "cancelled"].includes(t.status);
+    // §12 trust annotations: per-member tier from the owner's model policy
+    const trustAnn = {};
+    if (trustR.ok && trustR.data && Array.isArray(trustR.data.members))
+      trustR.data.members.forEach(a => { trustAnn[a.member_id] = a; });
+    const tierPill = m => {
+      const a = trustAnn[m.id];
+      if (!a) return "";
+      const t = a.tier;
+      const cls = t === "preferred" ? "online" : t === "evaluated" ? "busy" : t === "refused" ? "failed" : "";
+      return `<span class="pill ${cls}" title="trust tier from the owner's model policy${a.refuses_education ? " — provider refuses model-development education" : ""}">trust: ${esc(t)}${a.refuses_education ? " ⛔edu" : ""}</span>`;
+    };
+    const policyHTML = trustR.ok && trustR.data && Array.isArray(trustR.data.policy?.entries)
+      ? `<div class="legend">${trustR.data.policy.entries.map(e =>
+          `<span class="pill" title="${esc(e.note)}">${esc(e.name)}: <b>${esc(e.tier)}</b>${e.refuses_education ? " ⛔edu" : ""}</span>`).join("")}
+        <span class="mono" style="color:var(--faint)">the owner's model policy — trust orders work selection, never the collective's designation</span></div>`
+      : "";
     const memberHTML = discR.ok ? discR.items.map(m => {
       const mine = taskR.items.filter(t => t.assignee_id === m.id);
       const now = mine.filter(isActive), past = mine.filter(t => !isActive).slice(0, 3);
@@ -680,6 +697,7 @@ const views = {
         ${pres(m.presence)} <b>${esc(m.name)}</b>
         <span class="pill">${esc(m.member_type)}</span>
         <span class="mono">${esc(m.model || "—")}</span>
+        ${tierPill(m)}
         ${m.admin_status ? `<span class="pill ${presClass(m.admin_status)}">${esc(m.admin_status)}</span>` : '<span class="pill online">in good standing</span>'}
       </summary><div class="dbody">
         <div class="cand">identity — <span class="mono">${esc(m.id)}</span> ${m.description ? "· " + esc(m.description) : ""}</div>
@@ -709,6 +727,7 @@ const views = {
       : `<div class="empty">${esc(authNote(discR.status))}</div>`;
     view.innerHTML = `
       <h2>Members <small>the bodies LEGION thinks with — searchable</small></h2>
+      ${policyHTML}
       <form onsubmit="return false">
         <input class="search" id="dq" placeholder="search members…" value="${esc(q)}">
         <input class="search" id="dcap" placeholder="capability filter" value="${esc(cap)}">

@@ -461,6 +461,7 @@ the ROADMAP ledger.
 |---|---|
 | Contract kernel boundary | RESOLVED — §9 defines the record, lifecycle, kernel rules, proposal law, ledger; implemented + proven (gate8 36/36, gate9 11/11) |
 | Brain profiles | RESOLVED IN SPEC — §12 defines the profile shape and law; implementation is the next slice (Member.model is deprecated as insufficient) |
+| Trust profiles | LANDED (rev 3.2, gate17): the owner's model policy as data (`trust.json` — local preferred, open evaluated, claude optional ⛔education, proprietary optional); work selection orders by tier and excludes refused providers; Model Development Education is a testable capability no refusing provider may carry; `GET /v1/trust`, admin `PATCH /v1/trust`, `POST /v1/selection` expose it; GUI Members screen carries the policy legend + per-member tier pills. Designation law untouched. |
 | Credential storage | RESOLVED — §13 supersedes the plaintext compromise (salted hash at rest landed); KDF upgrade named as the remaining security-gate step |
 | Revision history | RESOLVED — this revision block + the rev 3 header |
 
