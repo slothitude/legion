@@ -34,8 +34,8 @@ if hasattr(sys.stdout, "reconfigure"):
 HERE = os.path.dirname(os.path.abspath(__file__))
 URL = "http://127.0.0.1:8601"
 ADMIN = os.environ.get("LEGION_TOKEN", "monkey-army")
-LM = "http://127.0.0.1:1234"
-LANE = "lfm3-omni-2b"
+LM = os.environ.get("GATE7_LM_BASE", "http://127.0.0.1:1234")
+LANE = os.environ.get("GATE7_LM_MODEL", "lfm3-omni-2b")
 steps = []
 
 
@@ -109,7 +109,8 @@ def decision_from_history(items):
     return None
 
 
-def lmstudio_probe(timeout=3):
+def lmstudio_probe(timeout=45):
+    # cold-load aware: a sleeping engine needs real seconds to wake
     try:
         req = urllib.request.Request(LM + "/v1/chat/completions", method="POST")
         req.add_header("Content-Type", "application/json")
@@ -121,10 +122,12 @@ def lmstudio_probe(timeout=3):
         return False
 
 
-def ask_lmstudio(prompt, timeout=90):
+def ask_lmstudio(prompt, timeout=290):
     req = urllib.request.Request(LM + "/v1/chat/completions", method="POST")
     req.add_header("Content-Type", "application/json")
-    body = json.dumps({"model": LANE, "max_tokens": 300,
+    # compact-brain law: the reply must be ONE single-line JSON object —
+    # pretty-printed JSON proved unparseable on real lanes before
+    body = json.dumps({"model": LANE, "max_tokens": 800,
                        "messages": [{"role": "user", "content": prompt}]}).encode()
     with urllib.request.urlopen(req, data=body, timeout=timeout) as r:
         out = json.loads(r.read().decode() or "{}")

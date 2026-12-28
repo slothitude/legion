@@ -951,7 +951,7 @@ fn handle_api(
                 "legion": { "from": sender_id, "to": target_id, "transport": "collective" }
             }));
         }
-        ("GET", "members", id, "") => {
+        ("GET", "members", id, "") if !id.is_empty() => {
             let st = shared.store.lock().unwrap();
             match st.members.get(id) {
                 Some(m) => respond_json(stream, 200, &st.member_public(m)),
@@ -2545,6 +2545,23 @@ fn handle_api(
             drop(st);
             shared.bump();
             respond_json(stream, 200, &json!({ "ok": true, "status": new_status }));
+        }
+        // ---- the directory itself (admin): every member, public shape -------
+        ("GET", "members", "", "") => {
+            if !admin {
+                err_json(stream, 403, "admin only");
+                return Ok(());
+            }
+            let st = shared.store.lock().unwrap();
+            let mut items: Vec<Value> = st.members.values()
+                .map(|m| st.member_public(m))
+                .collect();
+            items.sort_by(|a, b| {
+                a.get("name").and_then(|x| x.as_str()).unwrap_or("")
+                    .cmp(b.get("name").and_then(|x| x.as_str()).unwrap_or(""))
+            });
+            let count = items.len();
+            respond_json(stream, 200, &json!({ "ok": true, "count": count, "items": items }));
         }
         // ---- evidence chain head (8.5): the one-chain status ------------------
         ("GET", "evidence", "head", "") => {
