@@ -70,6 +70,10 @@ Many Monkeys form part of LEGION.**
   GLM agents and external services join through the same assimilation contract.
 - The connector `legion/monkey_member.py` performs assimilation + heartbeat +
   mailbox for any Monkey instance (Gate-3 seed for other templates).
+  Bus tail (rev 3.3, gate18): the daemon also rides the node's SSE stream
+  (`/v1/events`) and trips the moment a `data:` line names its member — mail is
+  checked within ~1s of arrival instead of waiting out the poll interval
+  (gate18 measured 0.8–1.2s vs the 30s poll; `--no-sse` falls back to polling).
 - LEGION never assumes a member's internal architecture — only the contract.
 
 ## 0b. The Collective Knowledge Fabric (frozen v1)

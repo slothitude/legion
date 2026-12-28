@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" type="image/png" href="/emblem_64.png">
-<title>LEGION — Control Centre</title>
+<title>LEGION —â‚¬â€ Control Centre</title>
 <style>
   :root{
     --bg:#17191a; --panel:#1f2223; --panel2:#26292b; --line:#2e3234;
@@ -124,6 +124,9 @@
           border-radius:7px; padding:7px 10px; width:240px; font-size:12px}
   .err{color:var(--red); font-size:12px; margin-top:6px; min-height:15px}
   .hidden{display:none}
+  /* the close law: .hidden must beat .modal-back's display:flex — without
+     this the Settings popup is unclosable (the operator locked out for hours) */
+  .modal-back.hidden{display:none !important}
   /* ---- LEGION's voice (the conversation) ---- */
   .says{display:flex; flex-direction:column; gap:10px; margin:4px 0 10px}
   .say{max-width:80%; padding:9px 13px; border-radius:10px; font-size:13px; white-space:pre-wrap}
@@ -157,15 +160,15 @@
   details.drawer{background:var(--panel); border:1px solid var(--line); border-radius:10px; margin:14px 0}
   details.drawer>summary{cursor:pointer; padding:10px 14px; font-size:11px; letter-spacing:1.5px;
                          text-transform:uppercase; color:var(--dim); list-style:none}
-  details.drawer>summary::before{content:"▸ "; color:var(--faint)}
-  details.drawer[open]>summary::before{content:"▾ "}
+  details.drawer>summary::before{content:"—â€“Â¸ "; color:var(--faint)}
+  details.drawer[open]>summary::before{content:"—â€“Â¾ "}
   details.drawer>summary:hover{color:var(--text)}
   details.drawer>.dbody{padding:4px 14px 14px}
   details.member{background:var(--panel); border:1px solid var(--line); border-radius:10px; margin-bottom:8px}
   details.member>summary{cursor:pointer; padding:10px 14px; display:flex; align-items:center;
                          gap:8px; flex-wrap:wrap; list-style:none}
-  details.member>summary::before{content:"▸ "; color:var(--faint)}
-  details.member[open]>summary::before{content:"▾ "}
+  details.member>summary::before{content:"—â€“Â¸ "; color:var(--faint)}
+  details.member[open]>summary::before{content:"—â€“Â¾ "}
   details.member>.dbody{padding:2px 16px 14px; border-top:1px solid var(--line)}
   .card{background:var(--panel); border:1px solid var(--line); border-radius:10px;
         padding:12px 14px; margin-bottom:12px}
@@ -207,7 +210,7 @@
         <img class="mark" src="/emblem_96.png" alt="LEGION emblem">
         <div class="wordmark">LEGION</div>
       </div>
-      <div class="tagline">the collective is greater than one — made by monkeys 🐒</div>
+      <div class="tagline">the collective is greater than one —â‚¬â€ made by monkeys —Å¸Ââ€™</div>
       <div class="live"><span class="dot" id="liveDot"></span><span id="liveTxt">collective online</span></div>
     </div>
     <div class="navtitle">SCREENS</div>
@@ -227,15 +230,15 @@
 
 <div class="console">
   <form id="cmdForm" autocomplete="off">
-    <span class="voice">legion ·</span>
-    <input id="cmdIn" placeholder="speak to LEGION — intentions, questions, orders… (Enter)">
+    <span class="voice">legion Ã‚Â·</span>
+    <input id="cmdIn" placeholder="speak to LEGION —â‚¬â€ intentions, questions, orders—â‚¬Â¦ (Enter)">
     <button class="btn" id="cmdBtn" type="submit">send</button>
   </form>
   <div class="console-note" id="cmdNote"></div>
 </div>
 
 <footer>
-  <span>LEGION phase 1 · single node · one voice · transports: mailspool (NATS planned)</span>
+  <span>LEGION phase 1 Ã‚Â· single node Ã‚Â· one voice Ã‚Â· transports: mailspool (NATS planned)</span>
   <span class="mono" id="nodeInfo"></span>
 </footer>
 
@@ -244,12 +247,12 @@
     <h2>Settings <small>authority lives here</small></h2>
     <table>
       <tr><th>Admin token</th><td><input id="tokIn" type="password" value="" placeholder="paste admin token (LEGION_TOKEN or --token)" style="width:100%">
-        <span class="mono"> stored in localStorage only — Settings stays reachable at the left nav bottom</span></td></tr>
-      <tr><th>Transports</th><td>mailspool (active) · NATS Core <span class="pill">Phase 2</span> · JetStream <span class="pill">optional</span></td></tr>
+        <span class="mono"> stored in localStorage only —â‚¬â€ Settings stays reachable at the left nav bottom</span></td></tr>
+      <tr><th>Transports</th><td>mailspool (active) Ã‚Â· NATS Core <span class="pill">Phase 2</span> Ã‚Â· JetStream <span class="pill">optional</span></td></tr>
       <tr><th>Storage</th><td class="mono">atomic JSON files + audit.jsonl (SQLite in Phase 7)</td></tr>
       <tr><th>Environments</th><td>Alpine/OCI data model <span class="pill">Phase 3 provisions</span></td></tr>
       <tr><th>Federation</th><td><span class="pill">deferred</span> first two-member LEGION, then node federation</td></tr>
-      <tr><th>Made by</th><td>🐒 monkeys — phase 1, single node</td></tr>
+      <tr><th>Made by</th><td>—Å¸Ââ€™ monkeys —â‚¬â€ phase 1, single node</td></tr>
     </table>
     <div class="m-actions">
       <button class="btn" onclick="saveToken()">save token</button>
@@ -260,7 +263,38 @@
 
 <script>
 const $ = s => document.querySelector(s);
-// ?reset=1 — the operator's escape hatch: wipe session state, reload clean
+// the page's own black-box testimony: stamp what it booted with and what the
+// modal's class ended up as — the honest look lives in the DOM, not screenshots
+function bootProbe(stage) {
+  try {
+    let el = document.getElementById("bootProbe");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "bootProbe";
+      el.style.cssText = "font:11px ui-monospace,monospace;color:#5a6a6a;padding:2px 12px;white-space:pre";
+      document.body.appendChild(el);
+    }
+    el.textContent = "boot " + new Date().toISOString() +
+      " settings-param=" + (new URLSearchParams(location.search).get("settings") || "-") +
+      " modal-class=[" + (document.querySelector("#settingsModal")?.className || "?") + "]" +
+      " top@center=" + ((() => { const t = document.elementFromPoint(
+          window.innerWidth / 2, window.innerHeight / 2);
+          return t ? (t.id || t.className || t.tagName) : "none"; })()) +
+      " stage=" + stage;
+  } catch (_) {}
+}
+bootProbe("script-top");
+// the probe must LIVE: re-stamp every second so the modal's class is always
+// current testimony, never a stale snapshot
+setInterval(() => bootProbe("tick"), 1000);
+// ?settings=1 — open the settings modal straight from the URL, wired before
+// any other boot code can fail (the operator's direct path to authority)
+if (new URLSearchParams(location.search).get("settings") === "1") {
+  window.addEventListener("DOMContentLoaded", () => {
+    try { openSettings(); } catch (e) { bootProbe("openSettings-threw: " + e); }
+  });
+}
+// ?reset=1 —â‚¬â€ the operator's escape hatch: wipe session state, reload clean
 if (new URLSearchParams(location.search).get("reset") === "1") {
   try { localStorage.clear(); } catch (_) {}
   location.replace(location.pathname);
@@ -277,28 +311,56 @@ const state = {
   drill: { member: "", task: "" },     // contracts -> work drill-down
   stick: false, busy: false,
 };
+// THE POPUP LAW: no window.alert/confirm/prompt anywhere — a native dialog
+// freezes the whole page and has left the operator locked out for hours.
+// Failures surface as a toast strip that fades on its own.
+function toast(m) {
+  let el = document.getElementById("toast");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "toast";
+    el.style.cssText = "position:fixed;bottom:14px;left:50%;transform:translateX(-50%);max-width:70vw;background:#3a1a1a;color:#ffb4b4;border:1px solid #7a3535;padding:10px 16px;border-radius:8px;z-index:99999;font:13px ui-monospace,monospace;white-space:pre-wrap";
+    document.body.appendChild(el);
+  }
+  el.textContent = String(m || "");
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.remove(), 6000);
+}
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
 const presClass = p => ({online:"online",busy:"busy",idle:"idle",offline:"offline",
   registered:"registered",provisioning:"provisioning",suspended:"suspended",
   revoked:"revoked",failed:"failed",available:"online"}[p]||"registered");
 
+// the operator ON this machine IS the sovereign (Ã‚Â§13 loopback trust): when
+// the GUI is served from the node's own host, a stored token is never sent —â‚¬â€
+// a stale or wrong token cannot lock the owner out of their own collective.
+const onSovereignHost = () => ["127.0.0.1", "localhost", "[::1]", "::1"]
+  .includes(location.hostname);
+
 async function api(method, path, body, raw) {
   const opt = { method, headers: { "Content-Type": "application/json" } };
-  if (state.token) opt.headers["Authorization"] = "Bearer " + state.token;
+  if (state.token && !onSovereignHost()) opt.headers["Authorization"] = "Bearer " + state.token;
   if (body !== undefined) opt.body = JSON.stringify(body);
   const r = await fetch(path, opt);
   const j = await r.json().catch(() => ({}));
+  // self-heal: a 401 on the sovereign host means the stored token is dead —â‚¬â€
+  // drop it (loopback trust carries the retry; the operator is never locked out)
+  if (r.status === 401 && state.token && onSovereignHost()) {
+    state.token = "";
+    try { localStorage.removeItem("legion_token"); } catch (_) {}
+    tokState();
+  }
   if (!r.ok && !raw) throw new Error(j.error || r.status);
   return { ok: r.ok, status: r.status, data: j };
 }
 function note(sel, msg, ok) { const e = $(sel); if (e) { e.textContent = msg || ""; e.style.color = ok ? "var(--em)" : "var(--red)"; } }
 const arrOf = x => Array.isArray(x) ? x : (x && Array.isArray(x.items) ? x.items : []);
 const nowT = () => new Date().toLocaleTimeString();
-// honest degrade vocabulary — exact existing phrases where they already exist
-const authNote = st => st === 401 ? "admin token needed — Settings, bottom left"
+// honest degrade vocabulary —â‚¬â€ exact existing phrases where they already exist
+const authNote = st => st === 401 ? "admin token needed —â‚¬â€ Settings, bottom left"
   : st === 403 ? "admin authority needed"
   : "wakes when the node carries it";
-const contractNote = st => st === 401 ? "admin token needed — Settings, bottom left"
+const contractNote = st => st === 401 ? "admin token needed —â‚¬â€ Settings, bottom left"
   : st === 403 ? "admin authority needed"
   : "the contract layer wakes when the node carries it";
 async function tget(path) { // tolerant GET: never throws
@@ -332,8 +394,8 @@ function acl(access) {
   return `<span class="pill acl acl-collective" title="access: ${esc(a)}">${esc(a)}</span>`;
 }
 // contract-status pill (the governance vocabulary)
-const stPill = s => `<span class="pill c-${esc(s)}">${esc(s || "—")}</span>`;
-// work-status chip: verified/complete · working · waiting · blocked vocabularies
+const stPill = s => `<span class="pill c-${esc(s)}">${esc(s || "—â‚¬â€")}</span>`;
+// work-status chip: verified/complete Ã‚Â· working Ã‚Â· waiting Ã‚Â· blocked vocabularies
 function stChip(s) {
   const v = String(s || "").toLowerCase();
   const c =
@@ -341,10 +403,10 @@ function stChip(s) {
     /working|in_progress|active|progress/.test(v) ? "provisioning" :
     /wait|pend|draft|open|idle|assign|suspend/.test(v) ? "busy" :
     /block|fail|breach|cancel|denied|revoked|broken/.test(v) ? "failed" : "";
-  return `<span class="pill ${c}">${esc(s || "—")}</span>`;
+  return `<span class="pill ${c}">${esc(s || "—â‚¬â€")}</span>`;
 }
 const label = u => typeof u === "string" ? u : (u && (u.title || u.id || u.name)) || JSON.stringify(u);
-const meName = id => (state.people.find(m => m.id === id) || {}).name || id || "—";
+const meName = id => (state.people.find(m => m.id === id) || {}).name || id || "—â‚¬â€";
 const decOf = it => {
   let d = it.decision;
   if (!d && typeof it.content === "string" && it.content.trim().startsWith("{")) {
@@ -359,7 +421,7 @@ const execNote = st => (st === 401 || st === 403)
 // evidence entries may be strings ("[ts] item") or {item, ts} objects
 const evText = e => typeof e === "string" ? e : (e && (e.item ?? e.note ?? e.text)) || JSON.stringify(e);
 const evTs = e => (e && typeof e === "object" && (e.ts || e.at || e.timestamp)) || "";
-// evidence refs may carry task ids (t-xxxx…) — make them jump to Work
+// evidence refs may carry task ids (t-xxxx—â‚¬Â¦) —â‚¬â€ make them jump to Work
 const taskLink = ev => {
   const s = String(evText(ev));
   const m = s.match(/\bt-[0-9a-z]{4,}/i);
@@ -371,20 +433,20 @@ const taskLink = ev => {
 // ---------------- right rail: LEGION's vitals, on every screen ----------------
 function renderRail() {
   const r = state.rail;
-  const mem = r.mem || { ok: false, note: "…" };
-  const proj = r.proj || { ok: false, note: "…" };
-  const ap = r.ap || { ok: false, note: "…" };
-  const hl = r.health || { ok: false, impl: "—", linked: false };
+  const mem = r.mem || { ok: false, note: "—â‚¬Â¦" };
+  const proj = r.proj || { ok: false, note: "—â‚¬Â¦" };
+  const ap = r.ap || { ok: false, note: "—â‚¬Â¦" };
+  const hl = r.health || { ok: false, impl: "—â‚¬â€", linked: false };
   $("#rail").innerHTML = `
     <div class="railtitle">VITALS</div>
     <div class="rtile"><div class="rl">Active members</div>
-      <div class="rn">${mem.ok ? `${mem.avail}<span class="rd">/${mem.total}</span>` : "—"}</div>
+      <div class="rn">${mem.ok ? `${mem.avail}<span class="rd">/${mem.total}</span>` : "—â‚¬â€"}</div>
       <div class="rs">${esc(mem.ok ? "available / of the unrevoked body" : mem.note)}</div></div>
     <div class="rtile"><div class="rl">Running projects</div>
-      <div class="rn">${proj.ok ? proj.n : "—"}</div>
+      <div class="rn">${proj.ok ? proj.n : "—â‚¬â€"}</div>
       <div class="rs">${esc(proj.ok ? "active project contracts" : proj.note)}</div></div>
     <div class="rtile ${ap.ok && ap.n > 0 ? "hot" : ""}"><div class="rl">Approvals required</div>
-      <div class="rn">${ap.ok ? ap.n : "—"}</div>
+      <div class="rn">${ap.ok ? ap.n : "—â‚¬â€"}</div>
       <div class="rs">${esc(ap.ok ? (ap.n > 0 ? "waiting on your yes/no" : "nothing awaits") : ap.note)}</div></div>
     <div class="rtile"><div class="rl">System health</div>
       <div class="rn sm">${esc(hl.ok ? hl.impl : "unreachable")}</div>
@@ -413,11 +475,11 @@ async function railRefresh() {
     proj: { ok: conR.ok, note: contractNote(conR.status), n: projects.length,
             cur: projects[0] ? (projects[0].title || projects[0].id) : state.rail.curFromSay },
     ap: { ok: apR.ok, note: apR.ok ? "" : authNote(apR.status), n: pend },
-    health: { ok: hlR.ok, impl: tp ? tp.impl : (hlR.ok ? "legion-core" : "—"), linked: tp ? !!tp.connected : false },
+    health: { ok: hlR.ok, impl: tp ? tp.impl : (hlR.ok ? "legion-core" : "—â‚¬â€"), linked: tp ? !!tp.connected : false },
     curFromSay: state.rail.curFromSay,
   };
   if (hlR.ok && hlR.data) $("#nodeInfo").textContent =
-    `${hlR.data.impl || "legion-core"} · phase ${hlR.data.phase ?? "?"} · transport ${tp ? tp.impl : "?"}`;
+    `${hlR.data.impl || "legion-core"} Ã‚Â· phase ${hlR.data.phase ?? "?"} Ã‚Â· transport ${tp ? tp.impl : "?"}`;
   renderRail();
 }
 
@@ -431,7 +493,7 @@ async function legionSay(text) {
   $("#cmdIn").value = "";
   state.says.push({ who: "you", text, ts: nowT() });
   state.stick = true;
-  setLane("legion is listening…");
+  setLane("legion is listening—â‚¬Â¦");
   go("collective");
   const entry = { who: "legion", text: "", work: null, lane: "", error: "", ts: nowT() };
   const r = await tpost("/v1/legion/say", { text });   // primary: the one voice
@@ -440,7 +502,7 @@ async function legionSay(text) {
     entry.text = d.reply || d.text || d.message || d.content || "";
     entry.work = (d.work && typeof d.work === "object") ? d.work : null;
   } else if (r.status === 404) {
-    // older node without the voice route — degrade honestly to the member lane
+    // older node without the voice route —â‚¬â€ degrade honestly to the member lane
     const r2 = await tpost("/v1/chat/completions",
       { model: "legion", messages: [{ role: "user", content: text }] });
     if (r2.ok) {
@@ -452,16 +514,16 @@ async function legionSay(text) {
   if (entry.work && Array.isArray(entry.work.projects) && entry.work.projects[0])
     state.rail.curFromSay = entry.work.projects[0].title || state.rail.curFromSay;
   setLane(entry.error ? entry.error
-    : (entry.lane ? "lane: " + entry.lane + " — the voice route wakes when the node carries it" : ""), !!entry.error);
+    : (entry.lane ? "lane: " + entry.lane + " —â‚¬â€ the voice route wakes when the node carries it" : ""), !!entry.error);
   state.busy = false;
   $("#cmdBtn").disabled = false;
   refresh(); railRefresh();
 }
 function sayFail(r) {
-  if (r.status === 401 || r.status === 403) return "admin authority needed — set the admin token in Settings (bottom left)";
+  if (r.status === 401 || r.status === 403) return "admin authority needed —â‚¬â€ set the admin token in Settings (bottom left)";
   if ((r.data || {}).error) return String(r.data.error);
-  if (r.status === 0) return "the node did not answer — is LEGION running?";
-  return "the voice failed · HTTP " + r.status;
+  if (r.status === 0) return "the node did not answer —â‚¬â€ is LEGION running?";
+  return "the voice failed Ã‚Â· HTTP " + r.status;
 }
 // live work summary card rendered beneath each LEGION reply
 function workCard(w) {
@@ -471,13 +533,13 @@ function workCard(w) {
     : Array.isArray(w.in_progress) ? w.in_progress : [];
   if (!projects.length && !working.length) return "";
   const projHTML = projects.map(p => `<div>
-    <div class="wc-line"><span class="ind">▸</span> <b>${esc(p.title || p.id || "project")}</b> ${stPill(p.status)}</div>
+    <div class="wc-line"><span class="ind">—â€“Â¸</span> <b>${esc(p.title || p.id || "project")}</b> ${stPill(p.status)}</div>
     ${(Array.isArray(p.children) ? p.children : []).map(ch =>
-      `<div class="wc-line sub"><span class="ind">└</span> ${esc(label(ch))} ${typeof ch === "object" && ch.status ? stPill(ch.status) : ""}</div>`).join("")}
+      `<div class="wc-line sub"><span class="ind">—â€â€</span> ${esc(label(ch))} ${typeof ch === "object" && ch.status ? stPill(ch.status) : ""}</div>`).join("")}
   </div>`).join("");
   const workHTML = working.length
-    ? `<div class="working-line">CURRENTLY WORKING — ${working.map(t =>
-        `${esc(t.title || t.id || "task")}${t.assignee ? " · " + esc(t.assignee) : ""}`).join(" · ")}</div>`
+    ? `<div class="working-line">CURRENTLY WORKING —â‚¬â€ ${working.map(t =>
+        `${esc(t.title || t.id || "task")}${t.assignee ? " Ã‚Â· " + esc(t.assignee) : ""}`).join(" Ã‚Â· ")}</div>`
     : "";
   return `<div class="workcard"><div class="wc-t">live work</div>${projHTML}${workHTML}</div>`;
 }
@@ -485,7 +547,7 @@ function workCard(w) {
 // ---------------- screens ----------------
 const views = {
 
-  // ---- 1 · Collective — Legion's own room -------------------------------
+  // ---- 1 Ã‚Â· Collective —â‚¬â€ Legion's own room -------------------------------
   async collective() {
     const q = $("#kq")?.value || "";
     const [statsR, execH, execS, knowR] = await Promise.all([
@@ -494,24 +556,24 @@ const views = {
     ]);
     const s = statsR.ok ? statsR.data : null;
     const pulse = s
-      ? `members ${s.members} · available ${s.online} · open tasks ${s.tasks_open} · messages ${s.messages} `
-        + Object.entries(s.presence_breakdown || {}).map(([k, v]) => `<span class="pill ${presClass(k)}">${esc(k)} × ${v}</span>`).join(" ")
-      : `<span class="mono">pulse quiet — the node did not answer /v1/stats</span>`;
+      ? `members ${s.members} Ã‚Â· available ${s.online} Ã‚Â· open tasks ${s.tasks_open} Ã‚Â· messages ${s.messages} `
+        + Object.entries(s.presence_breakdown || {}).map(([k, v]) => `<span class="pill ${presClass(k)}">${esc(k)} Ãƒâ€” ${v}</span>`).join(" ")
+      : `<span class="mono">pulse quiet —â‚¬â€ the node did not answer /v1/stats</span>`;
     const saysHTML = state.says.length ? state.says.map(m => {
       if (m.who === "you")
-        return `<div class="say you"><div class="who">you · ${esc(m.ts)}</div>${esc(m.text)}</div>`;
+        return `<div class="say you"><div class="who">you Ã‚Â· ${esc(m.ts)}</div>${esc(m.text)}</div>`;
       if (m.error)
         return `<div class="say legion error"><div class="who">legion</div>${esc(m.error)}</div>`;
-      return `<div class="say legion"><div class="who">legion${m.lane ? " · " + esc(m.lane) : ""} · ${esc(m.ts)}</div>${esc(m.text)}${workCard(m.work)}</div>`;
+      return `<div class="say legion"><div class="who">legion${m.lane ? " Ã‚Â· " + esc(m.lane) : ""} Ã‚Â· ${esc(m.ts)}</div>${esc(m.text)}${workCard(m.work)}</div>`;
     }).join("")
-      : `<div class="empty">the console below is LEGION's ear — speak, and the collective answers as one</div>`;
+      : `<div class="empty">the console below is LEGION's ear —â‚¬â€ speak, and the collective answers as one</div>`;
     const deliber = execH.ok
       ? execH.items.slice(0, 5).map(it =>
           `<div class="ev"><span class="t">${esc(it.created_at || it.ts || "")}</span><span class="k">${esc(decOf(it))}</span><span>${esc(whyOf(it))}</span></div>`).join("")
         : `<div class="empty">${esc(execNote(execH.status))}</div>`;
     const uncert = execS.ok ? ((execS.data.collective || {}).uncertainties || []) : [];
     const uncertHTML = execS.ok
-      ? (uncert.map(u => `<div class="cand" style="color:var(--faint)">• ${esc(label(u))}</div>`).join("")
+      ? (uncert.map(u => `<div class="cand" style="color:var(--faint)">—â‚¬Â¢ ${esc(label(u))}</div>`).join("")
           || '<div class="cand" style="color:var(--faint)">none recorded</div>')
       : `<div class="cand" style="color:var(--faint)">${esc(execNote(execS.status))}</div>`;
     const kActive = knowR.items.filter(k => k.status !== "superseded");
@@ -520,55 +582,55 @@ const views = {
     const unresolved = kActive.filter(k => k.kind === "deliberation" || k.status === "challenged");
     const tri = (tt, list, hint) => `
       <div class="tri"><div class="tt">${tt}</div>
-        <div class="tc">${knowR.ok ? list.length : "—"}</div>
+        <div class="tc">${knowR.ok ? list.length : "—â‚¬â€"}</div>
         ${knowR.ok ? list.slice(0, 3).map(k => `<div class="ti" title="${esc(String(k.content || "").slice(0, 160))}">${esc(k.title)}</div>`).join("") || `<div class="ti" style="color:var(--faint)">${esc(hint)}</div>`
           : `<div class="ti" style="color:var(--faint)">${esc(authNote(knowR.status))}</div>`}</div>`;
-    const last = state.exLast ? `<div class="cred" style="display:block">last deliberate — <b>${esc(state.exLast.decision)}</b>: ${esc(state.exLast.reasoning)}</div>` : "";
+    const last = state.exLast ? `<div class="cred" style="display:block">last deliberate —â‚¬â€ <b>${esc(state.exLast.decision)}</b>: ${esc(state.exLast.reasoning)}</div>` : "";
     const opts = state.people.map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join("");
     const statusPill = st => `<span class="pill ${st === "active" ? "online" : st === "challenged" ? "busy" : ""}">${esc(st)}</span>`;
     view.innerHTML = `
-      <h2>Collective <small>one intelligence · many hands · live via SSE</small></h2>
+      <h2>Collective <small>one intelligence Ã‚Â· many hands Ã‚Â· live via SSE</small></h2>
       <div class="mono" style="margin-bottom:14px">${pulse}</div>
       <div class="says" id="says">${saysHTML}</div>
-      <h3>Collective thinking <small>latest executive deliberations · what it is unsure about</small></h3>
+      <h3>Collective thinking <small>latest executive deliberations Ã‚Â· what it is unsure about</small></h3>
       <div class="duo">
         <div class="pane"><div class="pt">Deliberations</div>
           <div class="feed" style="max-height:190px">${deliber}</div>
           <div style="margin-top:8px"><button class="btn ghost" id="tickBtn" onclick="deliberate()">deliberate now</button>
-          <span class="mono"> one tick — the brain answers its own mail</span></div></div>
+          <span class="mono"> one tick —â‚¬â€ the brain answers its own mail</span></div></div>
         <div class="pane"><div class="pt">Uncertainties</div>${uncertHTML}${last}</div>
       </div>
-      <h3>What Legion knows <small>the knowledge fabric — provenance mandatory · claims never silently merged</small></h3>
+      <h3>What Legion knows <small>the knowledge fabric —â‚¬â€ provenance mandatory Ã‚Â· claims never silently merged</small></h3>
       <div class="trio">
-        ${tri("Knows · confidence ≥ 80%", knows, "nothing held firmly yet")}
-        ${tri("Believes · below 80%", believes, "nothing tentative")}
-        ${tri("Unresolved · deliberation & challenged", unresolved, "nothing open")}
+        ${tri("Knows Ã‚Â· confidence —â€°Â¥ 80%", knows, "nothing held firmly yet")}
+        ${tri("Believes Ã‚Â· below 80%", believes, "nothing tentative")}
+        ${tri("Unresolved Ã‚Â· deliberation & challenged", unresolved, "nothing open")}
       </div>
-      <details class="drawer"><summary>The whole fabric — search · verify · challenge · contribute</summary><div class="dbody">
+      <details class="drawer"><summary>The whole fabric —â‚¬â€ search Ã‚Â· verify Ã‚Â· challenge Ã‚Â· contribute</summary><div class="dbody">
         <form onsubmit="return false">
-          <input class="search" id="kq" placeholder="search the fabric…" value="${esc(q)}">
+          <input class="search" id="kq" placeholder="search the fabric—â‚¬Â¦" value="${esc(q)}">
           <button class="btn ghost" onclick="views.collective()">Search</button>
         </form>
         <table><tr><th>Status</th><th>Title / content</th><th>Kind</th><th>Contributed by</th><th>Provenance</th><th>Conf.</th><th>Verifications</th><th></th></tr>
         ${knowR.items.map(k => `<tr>
-          <td>${statusPill(k.status)} ${acl(k.access)}${k.supersedes ? `<div class="mono">↑ supersedes ${esc(k.supersedes)}</div>` : ""}</td>
+          <td>${statusPill(k.status)} ${acl(k.access)}${k.supersedes ? `<div class="mono">—â€ â€˜ supersedes ${esc(k.supersedes)}</div>` : ""}</td>
           <td><b>${esc(k.title)}</b><div class="mono" style="color:var(--faint)">${esc(String(k.content || "").slice(0, 140))}</div>
               ${pills(k.tags)}</td>
           <td><span class="pill">${esc(k.kind)}</span></td>
           <td>${esc(k.contributed_by_name || k.contributed_by)}</td>
           <td class="mono">${esc(k.source)}</td>
           <td>${Math.round((k.confidence || 0) * 100)}%</td>
-          <td class="mono">${(k.verifications || []).map(v => esc(v.verdict)).join(", ") || "—"}</td>
+          <td class="mono">${(k.verifications || []).map(v => esc(v.verdict)).join(", ") || "—â‚¬â€"}</td>
           <td><div class="row-actions">
             <button class="btn ghost" onclick="know('${k.id}','verify')">verify</button>
             <button class="btn danger" onclick="know('${k.id}','challenge')">challenge</button>
-          </div></td></tr>`).join("") || '<tr><td colspan="8" class="empty">the fabric is empty — contribute below</td></tr>'}</table>
+          </div></td></tr>`).join("") || '<tr><td colspan="8" class="empty">the fabric is empty —â‚¬â€ contribute below</td></tr>'}</table>
         <h3>Contribute</h3>
         <form onsubmit="return false">
           <label>Title<input id="kTitle"></label>
           <label>Kind<select id="kKind">${["fact","decision","research","code","conversation","experience"].map(k=>`<option>${k}</option>`).join("")}</select></label>
           <label>Contributed by<select id="kBy">${opts}</select></label>
-          <label>Provenance (source)<input id="kSource" placeholder="member:… chat log / url / task:t-…"></label>
+          <label>Provenance (source)<input id="kSource" placeholder="member:—â‚¬Â¦ chat log / url / task:t-—â‚¬Â¦"></label>
           <label>Confidence<input id="kConf" type="number" min="0" max="1" step="0.1" value="0.5"></label>
           <label>Tags<input id="kTags" placeholder="rust, infra"></label>
           <label>Content<input id="kContent"></label>
@@ -581,7 +643,7 @@ const views = {
     if (state.stick) { view.scrollTop = view.scrollHeight; state.stick = false; }
   },
 
-  // ---- 2 · Work — projects, loops, every task ---------------------------
+  // ---- 2 Ã‚Â· Work —â‚¬â€ projects, loops, every task ---------------------------
   async work() {
     const [conR, taskR, discR, execS] = await Promise.all([
       tget("/v1/contracts"), tget("/v1/tasks"), tget("/v1/discovery"), tget("/v1/executive/state"),
@@ -594,8 +656,8 @@ const views = {
       const chip = (k, v) => `<span class="pill"><span style="color:var(--em);font-weight:700">${esc(v ?? 0)}</span> ${esc(k)}</span>`;
       execHTML = `
         <div>${["open", "assigned", "in_progress", "completed", "failed"].map(k => chip(k, tasks[k])).join("")}</div>
-        <div class="cand" style="margin-top:6px">unclaimed: ${(col.unclaimed || []).map(u => esc(label(u))).join(" · ") || "none"}</div>
-        <div class="cand">stalled: ${(col.stalled || []).map(u => esc(label(u))).join(" · ") || "none"}</div>`;
+        <div class="cand" style="margin-top:6px">unclaimed: ${(col.unclaimed || []).map(u => esc(label(u))).join(" Ã‚Â· ") || "none"}</div>
+        <div class="cand">stalled: ${(col.stalled || []).map(u => esc(label(u))).join(" Ã‚Â· ") || "none"}</div>`;
     } else execHTML = `<div class="cand">${esc(execNote(execS.status))}</div>`;
     const contracts = conR.items;
     const projects = contracts.filter(c => (c.kind || "") === "project");
@@ -606,7 +668,7 @@ const views = {
     const projHTML = conR.ok
       ? (roots.map(c => projectCard(c, childOf(c.id))).join("")
         + orphans.map(c => projectCard(c, [])).join("")
-        || '<div class="empty">no projects yet — charter one below, or speak to LEGION</div>')
+        || '<div class="empty">no projects yet —â‚¬â€ charter one below, or speak to LEGION</div>')
       : `<div class="empty">${esc(contractNote(conR.status))}</div>`;
     const drill = state.drill;
     let tasks = taskR.items;
@@ -617,7 +679,7 @@ const views = {
       drillNote += `<span class="pill cap">task: ${esc(drill.task)}</span> `; }
     if (drillNote) drillNote += `<button class="btn ghost" style="padding:2px 8px" onclick="clearDrill()">clear</button>`;
     view.innerHTML = `
-      <h2>Work <small>projects · operating loops · the whole task ledger</small></h2>
+      <h2>Work <small>projects Ã‚Â· operating loops Ã‚Â· the whole task ledger</small></h2>
       <div class="card"><div class="c-h"><span class="pill cap">executive picture</span></div>${execHTML}</div>
       <h3>Projects &amp; loops</h3>
       ${projHTML}
@@ -632,15 +694,15 @@ const views = {
         </form>
         <div class="err" id="cErr"></div>
       </div></details>
-      <h3>All tasks ${drillNote ? `<small>filtered — ${drillNote}</small>` : ""}</h3>
+      <h3>All tasks ${drillNote ? `<small>filtered —â‚¬â€ ${drillNote}</small>` : ""}</h3>
       <table><tr><th>Status</th><th>Task</th><th>Capability</th><th>Requester</th><th>Assignee</th><th>Result</th><th></th></tr>
       ${tasks.map(t => {
-        const reqN = meName(t.requester_id), asgN = t.assignee_id ? meName(t.assignee_id) : "—";
+        const reqN = meName(t.requester_id), asgN = t.assignee_id ? meName(t.assignee_id) : "—â‚¬â€";
         return `<tr>
         <td>${stChip(t.status)}</td>
         <td><b>${esc(t.title)}</b><div class="mono" style="color:var(--faint)">${esc(t.description)}</div>
             ${(state.cand[t.id] || []).map(c => `<div class="cand">suggested: <b>${esc(c.name)}</b><span class="cdot ${c.available ? "av" : ""}" title="${esc((c.capabilities || []).join(", "))}"></span></div>`).join("")}
-            <div class="mono">${(t.history||[]).map(h=>esc(h.event)).join(" → ")}</div></td>
+            <div class="mono">${(t.history||[]).map(h=>esc(h.event)).join(" —â€ â€™ ")}</div></td>
         <td>${pills(t.capability_required ? [t.capability_required] : [])}</td>
         <td>${esc(reqN)}</td><td>${esc(asgN)}</td>
         <td class="mono">${esc(t.result)}</td>
@@ -662,7 +724,7 @@ const views = {
       <div class="err" id="tErr"></div>`;
   },
 
-  // ---- 3 · Members — the bodies of the collective ------------------------
+  // ---- 3 Ã‚Â· Members —â‚¬â€ the bodies of the collective ------------------------
   async members() {
     const q = $("#dq")?.value || "";
     const cap = $("#dcap")?.value || "";
@@ -674,7 +736,7 @@ const views = {
     if (discR.ok && discR.items.length) state.people = discR.items;
     const opts = discR.items.map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join("");
     const isActive = t => !["completed", "failed", "cancelled"].includes(t.status);
-    // §12 trust annotations: per-member tier from the owner's model policy
+    // Ã‚Â§12 trust annotations: per-member tier from the owner's model policy
     const trustAnn = {};
     if (trustR.ok && trustR.data && Array.isArray(trustR.data.members))
       trustR.data.members.forEach(a => { trustAnn[a.member_id] = a; });
@@ -683,12 +745,12 @@ const views = {
       if (!a) return "";
       const t = a.tier;
       const cls = t === "preferred" ? "online" : t === "evaluated" ? "busy" : t === "refused" ? "failed" : "";
-      return `<span class="pill ${cls}" title="trust tier from the owner's model policy${a.refuses_education ? " — provider refuses model-development education" : ""}">trust: ${esc(t)}${a.refuses_education ? " ⛔edu" : ""}</span>`;
+      return `<span class="pill ${cls}" title="trust tier from the owner's model policy${a.refuses_education ? " —â‚¬â€ provider refuses model-development education" : ""}">trust: ${esc(t)}${a.refuses_education ? " —â€ºâ€edu" : ""}</span>`;
     };
     const policyHTML = trustR.ok && trustR.data && Array.isArray(trustR.data.policy?.entries)
       ? `<div class="legend">${trustR.data.policy.entries.map(e =>
-          `<span class="pill" title="${esc(e.note)}">${esc(e.name)}: <b>${esc(e.tier)}</b>${e.refuses_education ? " ⛔edu" : ""}</span>`).join("")}
-        <span class="mono" style="color:var(--faint)">the owner's model policy — trust orders work selection, never the collective's designation</span></div>`
+          `<span class="pill" title="${esc(e.note)}">${esc(e.name)}: <b>${esc(e.tier)}</b>${e.refuses_education ? " —â€ºâ€edu" : ""}</span>`).join("")}
+        <span class="mono" style="color:var(--faint)">the owner's model policy —â‚¬â€ trust orders work selection, never the collective's designation</span></div>`
       : "";
     const memberHTML = discR.ok ? discR.items.map(m => {
       const mine = taskR.items.filter(t => t.assignee_id === m.id);
@@ -696,14 +758,14 @@ const views = {
       return `<details class="member"><summary>
         ${pres(m.presence)} <b>${esc(m.name)}</b>
         <span class="pill">${esc(m.member_type)}</span>
-        <span class="mono">${esc(m.model || "—")}</span>
+        <span class="mono">${esc(m.model || "—â‚¬â€")}</span>
         ${tierPill(m)}
         ${m.admin_status ? `<span class="pill ${presClass(m.admin_status)}">${esc(m.admin_status)}</span>` : '<span class="pill online">in good standing</span>'}
       </summary><div class="dbody">
-        <div class="cand">identity — <span class="mono">${esc(m.id)}</span> ${m.description ? "· " + esc(m.description) : ""}</div>
-        ${m.parent_id ? `<div class="cand">lineage — child of <span class="mono">${esc(m.parent_id)}</span>${m.fingerprint_sig ? ` · fingerprint <span class="mono" title="${esc(m.fingerprint_sig)}">${esc(String(m.fingerprint_sig).slice(0, 12))}…</span>` : ""}</div>` : ""}
-        <div class="cand">brain — model <span class="mono">${esc(m.model || "—")}</span> under harness ${esc(m.harness_name || m.harness_id || "—")}</div>
-        <div class="cand">brain profile — ${bpSummary(m)}
+        <div class="cand">identity —â‚¬â€ <span class="mono">${esc(m.id)}</span> ${m.description ? "Ã‚Â· " + esc(m.description) : ""}</div>
+        ${m.parent_id ? `<div class="cand">lineage —â‚¬â€ child of <span class="mono">${esc(m.parent_id)}</span>${m.fingerprint_sig ? ` Ã‚Â· fingerprint <span class="mono" title="${esc(m.fingerprint_sig)}">${esc(String(m.fingerprint_sig).slice(0, 12))}—â‚¬Â¦</span>` : ""}</div>` : ""}
+        <div class="cand">brain —â‚¬â€ model <span class="mono">${esc(m.model || "—â‚¬â€")}</span> under harness ${esc(m.harness_name || m.harness_id || "—â‚¬â€")}</div>
+        <div class="cand">brain profile —â‚¬â€ ${bpSummary(m)}
           <span class="row-actions" style="display:inline-flex;margin-left:6px">
             <button class="btn ghost" style="padding:2px 8px" onclick="brainEdit('${esc(m.id)}')">edit</button>
             <button class="btn ghost" style="padding:2px 8px" onclick="brainCatalogue('${esc(m.id)}')">catalogue</button>
@@ -711,10 +773,10 @@ const views = {
         </div>
         <div id="brainbox_${esc(m.id)}" style="display:none;margin:6px 0 2px"></div>
         <div class="cred" id="bcat_${esc(m.id)}"></div>
-        <div class="cand">presence — ${pres(m.presence)} · endpoints <span class="mono">${esc((m.endpoints||[]).join(", ") || "—")}</span></div>
-        <div class="cand">capabilities — ${pills(m.capabilities) || '<span class="pill">none listed</span>'}</div>
-        <div class="cand">current assignments — ${now.map(t => `${esc(t.title)} ${stChip(t.status)}`).join(" · ") || "carrying nothing right now"}</div>
-        ${past.length ? `<div class="cand">recently finished — ${past.map(t => esc(t.title)).join(" · ")}</div>` : ""}
+        <div class="cand">presence —â‚¬â€ ${pres(m.presence)} Ã‚Â· endpoints <span class="mono">${esc((m.endpoints||[]).join(", ") || "—â‚¬â€")}</span></div>
+        <div class="cand">capabilities —â‚¬â€ ${pills(m.capabilities) || '<span class="pill">none listed</span>'}</div>
+        <div class="cand">current assignments —â‚¬â€ ${now.map(t => `${esc(t.title)} ${stChip(t.status)}`).join(" Ã‚Â· ") || "carrying nothing right now"}</div>
+        ${past.length ? `<div class="cand">recently finished —â‚¬â€ ${past.map(t => esc(t.title)).join(" Ã‚Â· ")}</div>` : ""}
         <div class="row-actions" style="margin-top:8px">
           <button class="btn ghost" onclick="hb('${m.id}')">hb</button>
           <button class="btn ghost" onclick="showFingerprint('${m.id}')">fingerprint</button>
@@ -726,10 +788,10 @@ const views = {
     }).join("") || '<div class="empty">no members match</div>'
       : `<div class="empty">${esc(authNote(discR.status))}</div>`;
     view.innerHTML = `
-      <h2>Members <small>the bodies LEGION thinks with — searchable</small></h2>
+      <h2>Members <small>the bodies LEGION thinks with —â‚¬â€ searchable</small></h2>
       ${policyHTML}
       <form onsubmit="return false">
-        <input class="search" id="dq" placeholder="search members…" value="${esc(q)}">
+        <input class="search" id="dq" placeholder="search members—â‚¬Â¦" value="${esc(q)}">
         <input class="search" id="dcap" placeholder="capability filter" value="${esc(cap)}">
         <button class="btn ghost" onclick="views.members()">Search</button>
       </form>
@@ -739,7 +801,7 @@ const views = {
         <form onsubmit="return false">
           <label>Name<input id="mName"></label>
           <label>Type<select id="mType"><option>native</option><option>external</option><option>remote</option><option>service</option></select></label>
-          <label>Harness<select id="mHarness">${(hR.ok ? hR.items : []).map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("") || '<option value="">— no harness reachable —</option>'}</select></label>
+          <label>Harness<select id="mHarness">${(hR.ok ? hR.items : []).map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("") || '<option value="">—â‚¬â€ no harness reachable —â‚¬â€</option>'}</select></label>
           <label>Model (replaceable)<input id="mModel"></label>
           <label>Capabilities<input id="mCaps" placeholder="coding, research"></label>
           <label>Description<input id="mDesc"></label>
@@ -747,10 +809,10 @@ const views = {
         </form>
         <div class="err" id="dirErr"></div>
       </div></details>
-      <details class="drawer"><summary>Governance &amp; bodies — harnesses · environments · permissions</summary><div class="dbody">
-        <h3>Import blueprint <span class="mono">monkey fingerprinting — replicate the same monkey, or clone a new one</span></h3>
+      <details class="drawer"><summary>Governance &amp; bodies —â‚¬â€ harnesses Ã‚Â· environments Ã‚Â· permissions</summary><div class="dbody">
+        <h3>Import blueprint <span class="mono">monkey fingerprinting —â‚¬â€ replicate the same monkey, or clone a new one</span></h3>
         <form onsubmit="return false">
-          <label style="width:100%">Blueprint JSON<textarea id="fpPaste" placeholder='{"format":"legion-monkey-fingerprint","version":1,…}' style="width:100%;min-height:110px;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:7px;padding:7px 9px;font-size:12px;font-family:ui-monospace,monospace"></textarea></label>
+          <label style="width:100%">Blueprint JSON<textarea id="fpPaste" placeholder='{"format":"legion-monkey-fingerprint","version":1,—â‚¬Â¦}' style="width:100%;min-height:110px;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:7px;padding:7px 9px;font-size:12px;font-family:ui-monospace,monospace"></textarea></label>
           <label>Mode<select id="fpMode"><option value="replicate">Replicate existing</option><option value="clone">Clone new</option></select></label>
           <label>Name (clone)<input id="fpName" placeholder="descendant name"></label>
           <label>Inherit knowledge (clone)<input type="checkbox" id="fpInherit" style="min-width:auto;width:auto"></label>
@@ -758,23 +820,23 @@ const views = {
         </form>
         <div class="err" id="fpErr"></div>
         <div id="fpScan"></div>
-        <h3>Harnesses <span class="mono">the AI users — identity &amp; authority</span></h3>
+        <h3>Harnesses <span class="mono">the AI users —â‚¬â€ identity &amp; authority</span></h3>
         <table><tr><th>Online</th><th>Name</th><th>Host</th><th>Endpoint</th><th>Status</th><th>Members</th><th>Last heartbeat</th></tr>
         ${(hR.ok ? hR.items : []).map(h => `<tr>
           <td>${pres(h.online ? "online" : "offline")}</td>
           <td><b>${esc(h.name)}</b><div class="mono">${esc(h.id)}</div></td>
-          <td>${esc(h.host || "—")}</td><td class="mono">${esc(h.endpoint || "—")}</td>
+          <td>${esc(h.host || "—â‚¬â€")}</td><td class="mono">${esc(h.endpoint || "—â‚¬â€")}</td>
           <td><span class="pill">${esc(h.status)}</span></td>
-          <td>${h.members}</td><td class="mono">${h.online ? "just now" : esc(h.last_heartbeat ? new Date(h.last_heartbeat*1000).toLocaleString() : "—")}</td>
+          <td>${h.members}</td><td class="mono">${h.online ? "just now" : esc(h.last_heartbeat ? new Date(h.last_heartbeat*1000).toLocaleString() : "—â‚¬â€")}</td>
         </tr>`).join("") || `<tr><td colspan="7" class="empty">${esc(hR.ok ? "none" : authNote(hR.status))}</td></tr>`}</table>
         <form onsubmit="return false">
           <label>Name<input id="hName"></label>
           <label>Host<input id="hHost"></label>
-          <label>Endpoint<input id="hEnd" placeholder="stdio:// or nats://…"></label>
+          <label>Endpoint<input id="hEnd" placeholder="stdio:// or nats://—â‚¬Â¦"></label>
           <button class="btn" onclick="registerHarness()">Register harness</button>
         </form>
         <div class="err" id="hErr"></div>
-        <h3>Environments <span class="mono">one AI, one Alpine — data model now, OCI in Phase 3</span></h3>
+        <h3>Environments <span class="mono">one AI, one Alpine —â‚¬â€ data model now, OCI in Phase 3</span></h3>
         <table><tr><th>Member</th><th>Kind</th><th>State</th><th>Host</th><th>Created</th><th>Notes</th><th></th></tr>
         ${(eR.ok ? eR.items : []).map(e => `<tr>
           <td><b>${esc(e.member_name || e.member_id)}</b></td>
@@ -786,14 +848,14 @@ const views = {
           <td><select onchange="envState('${e.id}', this.value)">
             ${["created","provisioning","running","stopped","suspended","destroyed"].map(s => `<option ${s===e.state?"selected":""}>${s}</option>`).join("")}
           </select></td></tr>`).join("") || `<tr><td colspan="7" class="empty">${esc(eR.ok ? "no environments yet" : authNote(eR.status))}</td></tr>`}</table>
-        <h3>Permissions <span class="mono">default deny — discovery ≠ permission</span></h3>
+        <h3>Permissions <span class="mono">default deny —â‚¬â€ discovery —â€°Â  permission</span></h3>
         <table><tr><th>From</th><th>To</th><th>Action</th><th>Allow</th><th></th></tr>
         ${(pR.ok ? pR.items : []).map(r => `<tr>
           <td>${esc(r.from_name)}</td><td>${esc(r.to_name)}</td>
           <td><span class="pill">${esc(r.action)}</span></td>
-          <td>${r.allow ? "✓" : "✗"}</td>
+          <td>${r.allow ? "—Å“â€œ" : "—Å“â€”"}</td>
           <td><button class="btn danger" onclick="delPerm('${r.id}')">revoke</button></td></tr>`).join("")
-          || `<tr><td colspan="5" class="empty">${esc(pR.ok ? "no grants — members cannot message each other" : authNote(pR.status))}</td></tr>`}</table>
+          || `<tr><td colspan="5" class="empty">${esc(pR.ok ? "no grants —â‚¬â€ members cannot message each other" : authNote(pR.status))}</td></tr>`}</table>
         <form onsubmit="return false">
           <label>From<select id="pFrom"><option value="*">anyone</option>${opts}</select></label>
           <label>To<select id="pTo"><option value="*">anyone</option>${opts}</select></label>
@@ -806,7 +868,7 @@ const views = {
     $("#dcap").onchange = () => views.members();
   },
 
-  // ---- 4 · Contracts — governance as first-class workspace ---------------
+  // ---- 4 Ã‚Â· Contracts —â‚¬â€ governance as first-class workspace ---------------
   async contracts() {
     const [conR, discR, execH, constR] = await Promise.all([
       tget("/v1/contracts"), tget("/v1/discovery"), tget("/v1/executive/history"),
@@ -823,30 +885,30 @@ const views = {
     const cActive = conData ? cRules.filter(r => r.status === "active").length : null;
     // the seven governance areas, counted from real data where the node carries it
     const legend = [
-      ["Constitution", cActive != null ? cActive : (ledger ? ledger.records : null), "the governing law — the charter that binds everyone"],
+      ["Constitution", cActive != null ? cActive : (ledger ? ledger.records : null), "the governing law —â‚¬â€ the charter that binds everyone"],
       ["Membership", conR.ok ? kindN("membership") : null, "contracts of kind membership"],
       ["Capabilities", discR.ok ? caps.size : null, "distinct capabilities in the body"],
       ["Delegation", conR.ok ? contracts.filter(c => (c.participants || []).length).length : null, "contracts carrying delegates"],
       ["Projects", conR.ok ? kindN("project") : null, "contracts of kind project"],
       ["Relationships", conR.ok ? kindN("relationship") : null, "contracts of kind relationship"],
-      ["Operating Loops", conR.ok ? contracts.filter(c => c.parent_id).length : null, "child contracts — loops under projects"],
-    ].map(([n, v, d]) => `<span class="pill" title="${esc(d)}">${esc(n)} <b>${v === null ? "—" : esc(v)}</b></span>`).join("");
+      ["Operating Loops", conR.ok ? contracts.filter(c => c.parent_id).length : null, "child contracts —â‚¬â€ loops under projects"],
+    ].map(([n, v, d]) => `<span class="pill" title="${esc(d)}">${esc(n)} <b>${v === null ? "—â‚¬â€" : esc(v)}</b></span>`).join("");
     // the constitution block: the law, readable by every mind
     const ruleRow = r => r.status === "superseded"
       ? `<tr class="mono" style="opacity:.45"><td>${esc(r.id)}</td><td><s>${esc(r.title)}</s></td>
          <td>superseded ${esc((r.superseded_at || "").slice(0, 10))}</td></tr>`
       : `<tr><td class="mono">${esc(r.id)}</td>
-         <td>${r.protected ? "⚖ " : ""}<b>${esc(r.title)}</b><div class="obj" style="opacity:.7">${esc(r.text)}</div></td>
+         <td>${r.protected ? "—Å¡â€“ " : ""}<b>${esc(r.title)}</b><div class="obj" style="opacity:.7">${esc(r.text)}</div></td>
          <td><span class="pill">${esc(r.kind)}</span>${r.protected ? ' <span class="pill" title="changes only by owner decision with evidence">protected</span>' : ""}
          <div class="mono" style="color:var(--faint);font-size:.75rem">binds: ${(r.applies_to || []).join(", ")}</div></td></tr>`;
     const constBlock = !conData
       ? `<div class="empty">${esc(constR.ok ? "this node carries no constitution yet" : authNote(constR.status))}</div>`
       : `<details open><summary><h3 style="display:inline">The Constitution <span class="mono">${conData.active} active / ${conData.total}</span></h3>
-         <span class="mono" style="color:var(--faint)"> learning proposes · approval enacts · the law binds its own makers</span></summary>
+         <span class="mono" style="color:var(--faint)"> learning proposes Ã‚Â· approval enacts Ã‚Â· the law binds its own makers</span></summary>
          <table><tr><th>Rule</th><th>Law</th><th>Kind</th></tr>
          ${cRules.map(ruleRow).join("")}</table>
          <form onsubmit="return false" style="margin-top:10px">
-           <span class="mono" style="color:var(--faint)">propose a rule (lands in the approval queue — it is not law until approved):</span>
+           <span class="mono" style="color:var(--faint)">propose a rule (lands in the approval queue —â‚¬â€ it is not law until approved):</span>
            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
              <select id="cPropKind"><option>prohibition</option><option>requirement</option></select>
              <input id="cPropTitle" placeholder="title" style="width:200px">
@@ -863,12 +925,12 @@ const views = {
         <div class="contract" onclick="openContract('${esc(c.id)}')">
           <div>${stPill(c.status)} <b>${esc(c.title)}</b> <span class="pill">${esc(c.kind || "work")}</span></div>
           <div class="obj">${esc(c.objective)}</div>
-          <div>owner ${esc(meName(c.owner_id))} · delegates ${(c.participants || []).map(p => esc(meName(p))).join(", ") || "none"}</div>
-          ${(c.prohibitions || []).map(p => `<div class="proh">⛔ ${esc(p)}</div>`).join("")}
-          <div class="cmeta">completion: ${esc(c.completion || "—")}
-            · evidence ${(c.evidence || []).length}${c.child_count != null ? ` · children ${esc(c.child_count)}` : ""}
-            ${c.parent_id ? ` · child of <span class="mono">${esc(c.parent_id)}</span>` : ""}</div>
-        </div>`).join("") || '<div class="empty">no contracts yet — the collective governs nothing until something is chartered</div>';
+          <div>owner ${esc(meName(c.owner_id))} Ã‚Â· delegates ${(c.participants || []).map(p => esc(meName(p))).join(", ") || "none"}</div>
+          ${(c.prohibitions || []).map(p => `<div class="proh">—â€ºâ€ ${esc(p)}</div>`).join("")}
+          <div class="cmeta">completion: ${esc(c.completion || "—â‚¬â€")}
+            Ã‚Â· evidence ${(c.evidence || []).length}${c.child_count != null ? ` Ã‚Â· children ${esc(c.child_count)}` : ""}
+            ${c.parent_id ? ` Ã‚Â· child of <span class="mono">${esc(c.parent_id)}</span>` : ""}</div>
+        </div>`).join("") || '<div class="empty">no contracts yet —â‚¬â€ the collective governs nothing until something is chartered</div>';
     } else listHTML = `<div class="empty">${esc(contractNote(conR.status))}</div>`;
     // detail panel (the why-permitted trail) for the opened contract
     let detail = "";
@@ -876,32 +938,32 @@ const views = {
       const dr = await tget("/v1/contracts/" + encodeURIComponent(state.cd));
       const c = dr.ok && dr.data && typeof dr.data === "object" && !Array.isArray(dr.data) ? dr.data : null;
       if (!c) {
-        detail = `<div class="cred" style="display:block">contract ${esc(state.cd)} — ${esc(contractNote(dr.status))}</div>`;
+        detail = `<div class="cred" style="display:block">contract ${esc(state.cd)} —â‚¬â€ ${esc(contractNote(dr.status))}</div>`;
       } else {
         const kids = (Array.isArray(c.children) ? c.children : []).map(k =>
           typeof k === "string" ? { id: k } : k);
         const evs = Array.isArray(c.evidence) ? c.evidence : [];
         const hist = (c.history || []).map(h =>
-          `${esc(h.event)}${h.detail ? ": " + esc(h.detail) : ""} <span style="color:var(--faint)">(${esc(h.ts)})</span>`).join(" → ");
+          `${esc(h.event)}${h.detail ? ": " + esc(h.detail) : ""} <span style="color:var(--faint)">(${esc(h.ts)})</span>`).join(" —â€ â€™ ");
         const v = state.cdVerdict && state.cdVerdict.id === c.id ? state.cdVerdict : null;
         detail = `
         <div class="cred" style="display:block">
           <div>${stPill(c.status)} <b>${esc(c.title)}</b> <span class="pill">${esc(c.kind || "work")}</span>
-            <button class="btn ghost" style="float:right" onclick="closeContract()">close ✕</button></div>
+            <button class="btn ghost" style="float:right" onclick="closeContract()">close —Å“â€¢</button></div>
           <div class="obj">${esc(c.objective)}</div>
-          <div>owner ${esc(meName(c.owner_id))} · participants ${pills(c.participants)}</div>
+          <div>owner ${esc(meName(c.owner_id))} Ã‚Â· participants ${pills(c.participants)}</div>
           <div class="cand" style="margin-top:6px"><span class="pill cap">why permitted</span>
             permissions ${pills(c.permissions || []) || "none"}
-            ${(c.prohibitions || []).length ? ` · prohibitions <span style="color:var(--red)">${pills(c.prohibitions, "")}</span>` : ""}
-            · delegates ${(c.participants || []).map(p => `<span class="pill cap" style="cursor:pointer" title="show their tasks in Work" onclick="drillMember('${esc(p)}')">${esc(meName(p))}</span>`).join("") || "none"}</div>
-          ${(c.obligations || []).map(o => `<div class="cand">▸ ${esc(o)}</div>`).join("")}
-          ${(c.conditions || []).length ? `<div class="cmeta">conditions: ${esc((c.conditions || []).join(" · "))}</div>` : ""}
-          <div class="cmeta">completion: ${esc(c.completion || "—")}${c.parent_id ? ` · child of <span class="mono">${esc(c.parent_id)}</span>` : ""}</div>
+            ${(c.prohibitions || []).length ? ` Ã‚Â· prohibitions <span style="color:var(--red)">${pills(c.prohibitions, "")}</span>` : ""}
+            Ã‚Â· delegates ${(c.participants || []).map(p => `<span class="pill cap" style="cursor:pointer" title="show their tasks in Work" onclick="drillMember('${esc(p)}')">${esc(meName(p))}</span>`).join("") || "none"}</div>
+          ${(c.obligations || []).map(o => `<div class="cand">—â€“Â¸ ${esc(o)}</div>`).join("")}
+          ${(c.conditions || []).length ? `<div class="cmeta">conditions: ${esc((c.conditions || []).join(" Ã‚Â· "))}</div>` : ""}
+          <div class="cmeta">completion: ${esc(c.completion || "—â‚¬â€")}${c.parent_id ? ` Ã‚Â· child of <span class="mono">${esc(c.parent_id)}</span>` : ""}</div>
           <div class="cmeta">evidence (${evs.length})</div>
-          ${evs.map(e => `<div class="cand">• ${taskLink(e)}</div>`).join("") || '<div class="cand">no evidence yet</div>'}
+          ${evs.map(e => `<div class="cand">—â‚¬Â¢ ${taskLink(e)}</div>`).join("") || '<div class="cand">no evidence yet</div>'}
           <div class="cmeta">children (${kids.length})</div>
-          ${kids.map(k => `<div class="cand">↳ ${k.status ? stPill(k.status) : ""} ${esc(k.title || k.id)}</div>`).join("") || '<div class="cand">no child contracts</div>'}
-          ${hist ? `<div class="cmeta">trail — ${hist}</div>` : ""}
+          ${kids.map(k => `<div class="cand">—â€ Â³ ${k.status ? stPill(k.status) : ""} ${esc(k.title || k.id)}</div>`).join("") || '<div class="cand">no child contracts</div>'}
+          ${hist ? `<div class="cmeta">trail —â‚¬â€ ${hist}</div>` : ""}
           <div class="row-actions" style="margin-top:10px">
             <button class="btn" onclick="contractAction('${esc(c.id)}','activate')">Activate</button>
             <button class="btn ghost" onclick="contractAction('${esc(c.id)}','suspend')">Suspend</button>
@@ -911,7 +973,7 @@ const views = {
             <button class="btn ghost" onclick="contractAction('${esc(c.id)}','evidence')">Add evidence</button>
           </div>
           <div class="err" id="cact_${esc(c.id)}"></div>
-          <div class="cmeta" style="margin-top:10px">delegate — the kernel checks: participant · not revoked · not breached · "task" permitted · no prohibition match</div>
+          <div class="cmeta" style="margin-top:10px">delegate —â‚¬â€ the kernel checks: participant Ã‚Â· not revoked Ã‚Â· not breached Ã‚Â· "task" permitted Ã‚Â· no prohibition match</div>
           <form onsubmit="return false" style="margin:4px 0 0">
             <label>Member id<input id="dlgMid_${esc(c.id)}" placeholder="member id"></label>
             <label>Task title<input id="dlgTitle_${esc(c.id)}" placeholder="task title"></label>
@@ -923,7 +985,7 @@ const views = {
       }
     }
     view.innerHTML = `
-      <h2>Contracts <small>authorised responsibility — why was this permitted? follow the delegates and the evidence</small></h2>
+      <h2>Contracts <small>authorised responsibility —â‚¬â€ why was this permitted? follow the delegates and the evidence</small></h2>
       <div class="legend">${legend}</div>
       ${constBlock}
       ${detail}
@@ -934,7 +996,7 @@ const views = {
           <label>Kind<select id="cKind"><option>project</option><option>work</option><option>membership</option><option>relationship</option></select></label>
           <label>Objective<input id="cObj"></label>
           <label>Owner<select id="cOwner"><option value="admin">admin</option>${opts}</select></label>
-          <label>Parent (loop under)<select id="cParent"><option value="">— root —</option>${contracts.map(c => `<option value="${esc(c.id)}">${esc(c.title)}</option>`).join("")}</select></label>
+          <label>Parent (loop under)<select id="cParent"><option value="">—â‚¬â€ root —â‚¬â€</option>${contracts.map(c => `<option value="${esc(c.id)}">${esc(c.title)}</option>`).join("")}</select></label>
           <label>Participants (comma-sep ids)<input id="cParts" placeholder="member-id-1, member-id-2"></label>
           <label>Permissions<input id="cPerm" placeholder="task"></label>
           <label>Prohibitions<input id="cPro" placeholder="delete production"></label>
@@ -946,7 +1008,7 @@ const views = {
       </div></details>`;
   },
 
-  // ---- 5 · Evidence — approvals · ledger · audit · comms ------------------
+  // ---- 5 Ã‚Â· Evidence —â‚¬â€ approvals Ã‚Â· ledger Ã‚Â· audit Ã‚Â· comms ------------------
   async evidence() {
     const [apR, execH, actR] = await Promise.all([
       tget("/v1/approvals"), tget("/v1/executive/history"), tget("/v1/activity"),
@@ -954,8 +1016,8 @@ const views = {
     const ledger = execH.ok ? (execH.data.ledger || {}) : null;
     const ledgerLine = ledger
       ? (ledger.chain_valid
-          ? `<span class="pill online">ledger chained · ${esc(ledger.records)} records</span>`
-          : `<span class="pill failed hot">CHAIN BROKEN</span> <span class="mono">the executive's memory no longer verifies — treat recent history as suspect</span>`)
+          ? `<span class="pill online">ledger chained Ã‚Â· ${esc(ledger.records)} records</span>`
+          : `<span class="pill failed hot">CHAIN BROKEN</span> <span class="mono">the executive's memory no longer verifies —â‚¬â€ treat recent history as suspect</span>`)
       : `<span class="mono">${esc(execNote(execH.status))}</span>`;
     let apHTML = "";
     if (!apR.ok) {
@@ -988,22 +1050,22 @@ const views = {
         <td><b>${esc(a.from)}</b></td>
         <td><b>${esc(a.subject)}</b><div class="mono" style="color:var(--faint)">${esc(a.detail)}</div></td>
         <td class="mono">${esc(a.created_at)}</td>
-        <td class="mono" style="color:var(--faint)">by ${esc(a.decided_by)} · ${esc(a.decided_at)}</td></tr>`).join("")}
+        <td class="mono" style="color:var(--faint)">by ${esc(a.decided_by)} Ã‚Â· ${esc(a.decided_at)}</td></tr>`).join("")}
       ${!pend.length && !dec.length ? '<tr><td colspan="5" class="empty">nothing awaiting approval</td></tr>' : ""}
       </table>`;
     }
     view.innerHTML = `
-      <h2>Evidence <small>every consequential act — who · what · when</small></h2>
+      <h2>Evidence <small>every consequential act —â‚¬â€ who Ã‚Â· what Ã‚Â· when</small></h2>
       <div class="card"><div class="c-h"><span class="pill cap">executive ledger</span> ${ledgerLine}</div>
-        <div class="cand">the executive chains every tick — a single broken hash flags the whole memory</div></div>
+        <div class="cand">the executive chains every tick —â‚¬â€ a single broken hash flags the whole memory</div></div>
       <h3>Approvals <small>requests needing an admin yes/no</small></h3>
       ${apHTML}
-      <h3>Audit trail <small>append-only · latest 50</small></h3>
+      <h3>Audit trail <small>append-only Ã‚Â· latest 50</small></h3>
       <div class="feed">${(actR.ok ? actR.items : []).slice(0, 50).map(e =>
         `<div class="ev"><span class="t">${esc(e.ts)}</span><span class="k">${esc(e.kind)}</span><span>${esc(e.detail)}</span></div>`).join("")
         || `<div class="empty">${esc(actR.ok ? "quiet" : authNote(actR.status))}</div>`}</div>
-      <details class="drawer"><summary>Comms ledger — universal envelope · default-deny delivery</summary><div class="dbody" id="commsBody">
-        <div class="cand">open the drawer to load the mail…</div>
+      <details class="drawer"><summary>Comms ledger —â‚¬â€ universal envelope Ã‚Â· default-deny delivery</summary><div class="dbody" id="commsBody">
+        <div class="cand">open the drawer to load the mail—â‚¬Â¦</div>
       </div></details>`;
     const drawer = document.querySelector("#commsBody")?.parentElement;
     if (drawer) drawer.addEventListener("toggle", () => { if (drawer.open) renderComms(); });
@@ -1020,16 +1082,16 @@ function projectCard(c, children) {
     <div class="c-h"><b style="cursor:pointer" title="open the full contract" onclick="openContractIn('${esc(c.id)}')">${esc(c.title)}</b>
       <span class="pill">${esc(c.kind || "project")}</span> ${stPill(c.status)}
       <span class="mono">${esc(c.id)}</span></div>
-    <div class="cand">objective — ${esc(c.objective || "—")}${c.completion ? ` · acceptance: ${esc(c.completion)}` : ""}</div>
-    <div class="cand">owner ${esc(meName(c.owner_id))} · delegates ${(c.participants || []).map(p => esc(meName(p))).join(", ") || "none"}
-      · evidence ${(c.evidence || []).length}</div>
-    ${(c.prohibitions || []).map(p => `<div class="proh">⛔ ${esc(p)}</div>`).join("")}
+    <div class="cand">objective —â‚¬â€ ${esc(c.objective || "—â‚¬â€")}${c.completion ? ` Ã‚Â· acceptance: ${esc(c.completion)}` : ""}</div>
+    <div class="cand">owner ${esc(meName(c.owner_id))} Ã‚Â· delegates ${(c.participants || []).map(p => esc(meName(p))).join(", ") || "none"}
+      Ã‚Â· evidence ${(c.evidence || []).length}</div>
+    ${(c.prohibitions || []).map(p => `<div class="proh">—â€ºâ€ ${esc(p)}</div>`).join("")}
     ${(children || []).length ? `<div class="cand" style="margin-top:4px">loops:</div>` + children.map(ch =>
-      `<div class="wc-line sub"><span class="ind">└</span> ${esc(ch.title)} ${stPill(ch.status)} <span class="mono">${esc(ch.id)}</span></div>`).join("") : ""}
+      `<div class="wc-line sub"><span class="ind">—â€â€</span> ${esc(ch.title)} ${stPill(ch.status)} <span class="mono">${esc(ch.id)}</span></div>`).join("") : ""}
     <div class="row-actions" style="margin-top:8px">
       ${acts.map(a => `<button class="btn ghost" onclick="contractAction('${esc(c.id)}','${a}')">${a}</button>`).join("")}
       <button class="btn ghost" onclick="contractAction('${esc(c.id)}','evidence')">+ evidence</button>
-      <button class="btn ghost" onclick="openContractIn('${esc(c.id)}')">delegate…</button>
+      <button class="btn ghost" onclick="openContractIn('${esc(c.id)}')">delegate—â‚¬Â¦</button>
     </div>
   </div>`;
 }
@@ -1058,7 +1120,7 @@ async function renderComms() {
       <td class="mono">${esc(JSON.stringify(m.payload).slice(0,90))}</td>
       <td class="mono">${esc(m.timestamp)}</td></tr>`).join("") || '<tr><td colspan="6" class="empty">no messages</td></tr>'
       : `<tr><td colspan="6" class="empty">${esc(authNote(msgR.status))}</td></tr>`}</table>
-    <h3>Send <span class="mono">admin may send on behalf — audited</span></h3>
+    <h3>Send <span class="mono">admin may send on behalf —â‚¬â€ audited</span></h3>
     <form onsubmit="return false">
       <label>From<select id="msgFrom">${opts}</select></label>
       <label>To<select id="msgTo">${opts}${gOpts ? `<optgroup label="groups">${gOpts}</optgroup>` : ""}</select></label>
@@ -1081,7 +1143,7 @@ async function assimilate() {
     const box = $("#credBox");
     box.style.display = "block";
     box.textContent = "credential (once!): " + data.credential;
-    note("#dirErr", "assimilated ✓", true);
+    note("#dirErr", "assimilated —Å“â€œ", true);
     refresh();
   } catch (e) { note("#dirErr", degradeMsg(e)); }
 }
@@ -1095,26 +1157,26 @@ async function registerHarness() {
     refresh();
   } catch (e) { note("#hErr", degradeMsg(e)); }
 }
-// ---------------- monkey fingerprinting (MFS v1) — scanner ----------------
+// ---------------- monkey fingerprinting (MFS v1) —â‚¬â€ scanner ----------------
 // One format, two outcomes: REPLICATE restores the SAME monkey (same id,
-// NEW credentials — never copied); CLONE mints a NEW monkey with its own
-// default-deny boundary. Carriers: file · QR · QR-GIF · video — v1 ships
+// NEW credentials —â‚¬â€ never copied); CLONE mints a NEW monkey with its own
+// default-deny boundary. Carriers: file Ã‚Â· QR Ã‚Â· QR-GIF Ã‚Â· video —â‚¬â€ v1 ships
 // the file/token lane.
 async function showFingerprint(id) {
   const box = document.getElementById("fp_" + id);
   if (!box) return;
   const r = await api("GET", `/v1/members/${id}/fingerprint`, undefined, true);
-  if (!r.ok) { box.style.display = "block"; box.textContent = "✗ " + errOf(r); return; }
+  if (!r.ok) { box.style.display = "block"; box.textContent = "—Å“â€” " + errOf(r); return; }
   const fp = r.data || {};
   const json = JSON.stringify(fp, null, 2);
   box.style.display = "block";
   box.dataset.json = json;
-  box.innerHTML = `<div>fingerprint — ${esc((fp.identity || {}).name || id)}`
-    + ` · ${esc((fp.integrity || {}).algorithm || "")}`
-    + ` · signed_by ${esc((fp.integrity || {}).signed_by || "—")}</div>`
+  box.innerHTML = `<div>fingerprint —â‚¬â€ ${esc((fp.identity || {}).name || id)}`
+    + ` Ã‚Â· ${esc((fp.integrity || {}).algorithm || "")}`
+    + ` Ã‚Â· signed_by ${esc((fp.integrity || {}).signed_by || "—â‚¬â€")}</div>`
     + `<div class="fpjson">${esc(json)}</div>`
     + `<div class="row-actions"><button class="btn ghost" onclick="copyFingerprint('${esc(id)}')">copy</button></div>`
-    + `<div class="cand">carriers: file · QR · QR-GIF · video — v1 ships the file/token lane</div>`;
+    + `<div class="cand">carriers: file Ã‚Â· QR Ã‚Â· QR-GIF Ã‚Â· video —â‚¬â€ v1 ships the file/token lane</div>`;
 }
 function copyFingerprint(id) {
   const box = document.getElementById("fp_" + id);
@@ -1138,33 +1200,33 @@ async function importFingerprint() {
   const d = r.data || {};
   const lin = d.lineage || {};
   const modeLine = d.mode === "replicate"
-    ? "REPLICATE — same monkey restored on this node; credentials reissued, never copied"
-    : "CLONE — new monkey minted · child of " + esc(lin.parent_id || "—")
-      + " · zero permission grants (default-deny birthright)";
+    ? "REPLICATE —â‚¬â€ same monkey restored on this node; credentials reissued, never copied"
+    : "CLONE —â‚¬â€ new monkey minted Ã‚Â· child of " + esc(lin.parent_id || "—â‚¬â€")
+      + " Ã‚Â· zero permission grants (default-deny birthright)";
   if (out) out.innerHTML = `
     <div class="cred" style="display:block">
-      <div>🧬 <b>${esc(d.name || d.member_id)}</b> — Fingerprint verified</div>
+      <div>—Å¸Â§Â¬ <b>${esc(d.name || d.member_id)}</b> —â‚¬â€ Fingerprint verified</div>
       <div class="obj">${esc(modeLine)}</div>
-      <div class="cand">member id — <span class="mono">${esc(d.member_id)}</span> · mode ${esc(d.mode || "")} · inherited knowledge ${esc(String(d.inherited_knowledge ?? 0))}</div>
-      <div class="cand">lineage — <span class="mono">${esc(lin.monkey_id || d.member_id)}</span>${lin.parent_id ? ` · child of <span class="mono">${esc(lin.parent_id)}</span>` : ""}</div>
-      <div class="warnbox" style="display:block">credential (shown ONCE — copied? it will never be shown again): <b>${esc(d.credential || "")}</b></div>
+      <div class="cand">member id —â‚¬â€ <span class="mono">${esc(d.member_id)}</span> Ã‚Â· mode ${esc(d.mode || "")} Ã‚Â· inherited knowledge ${esc(String(d.inherited_knowledge ?? 0))}</div>
+      <div class="cand">lineage —â‚¬â€ <span class="mono">${esc(lin.monkey_id || d.member_id)}</span>${lin.parent_id ? ` Ã‚Â· child of <span class="mono">${esc(lin.parent_id)}</span>` : ""}</div>
+      <div class="warnbox" style="display:block">credential (shown ONCE —â‚¬â€ copied? it will never be shown again): <b>${esc(d.credential || "")}</b></div>
     </div>`;
   refresh();
 }
 
-// ---------------- brain profiles (Master Spec §12) -------------------------
+// ---------------- brain profiles (Master Spec Ã‚Â§12) -------------------------
 // A model is not a member; a model is a resource a member may use. The
 // profile is personal state: changing the model never changes the member's
-// identity. The catalogue is a VIEW of the EXTERNAL big-llm gateway — it
+// identity. The catalogue is a VIEW of the EXTERNAL big-llm gateway —â‚¬â€ it
 // routes model requests; it never grants execution authority.
 function bpSummary(m) {
   const bp = (m && m.brain_profile) || {};
   const alts = Array.isArray(bp.alternatives) ? bp.alternatives : [];
   if (bp.primary && String(bp.primary).trim()) {
-    return `<span class="mono">${esc(bp.primary)}</span> · ${esc(bp.mode || "one_shot")} · fallback ${esc(bp.fallback || "stop")}`
-      + (alts.length ? ` · alts ${alts.map(a => `<span class="pill">${esc(a)}</span>`).join("")}` : "");
+    return `<span class="mono">${esc(bp.primary)}</span> Ã‚Â· ${esc(bp.mode || "one_shot")} Ã‚Â· fallback ${esc(bp.fallback || "stop")}`
+      + (alts.length ? ` Ã‚Â· alts ${alts.map(a => `<span class="pill">${esc(a)}</span>`).join("")}` : "");
   }
-  return '<span style="color:var(--faint)">no profile — designation only</span>';
+  return '<span style="color:var(--faint)">no profile —â‚¬â€ designation only</span>';
 }
 function brainEdit(id) {
   const box = document.getElementById("brainbox_" + id);
@@ -1197,52 +1259,56 @@ async function brainSave(id) {
   if (primary) body.primary = primary; // empty input leaves the stored primary (an empty primary is never written)
   const r = await api("PUT", `/v1/brain/${id}`, body, true);
   if (!r.ok) { note("#bpErr_" + id, errOf(r)); return; }
-  note("#bpErr_" + id, "brain profile saved ✓ — identity untouched", true);
+  note("#bpErr_" + id, "brain profile saved —Å“â€œ —â‚¬â€ identity untouched", true);
   refresh();
 }
 async function brainCatalogue(id) {
   const box = document.getElementById("bcat_" + id);
   if (!box) return;
   box.style.display = "block";
-  box.textContent = "fetching the external brain catalogue…";
+  box.textContent = "fetching the external brain catalogue—â‚¬Â¦";
   const r = await api("GET", "/v1/bigllm/models", undefined, true);
   if (!r.ok) {
-    // 503/502 surface verbatim inline (esc'd) — hidden or down, never faked
-    box.innerHTML = `✗ ${esc(errOf(r))}`
+    // 503/502 surface verbatim inline (esc'd) —â‚¬â€ hidden or down, never faked
+    box.innerHTML = `—Å“â€” ${esc(errOf(r))}`
       + ((r.data && r.data.hint) ? `<div class="cand">${esc(r.data.hint)}</div>` : "")
       + `<div class="cand">the gateway routes model requests; it never grants execution authority</div>`;
     return;
   }
   const models = Array.isArray(r.data.models) ? r.data.models : [];
-  const rows = models.map(x => `<div>• ${esc(typeof x === "string" ? x : (x.id || JSON.stringify(x)))}</div>`).join("")
-    || '<div>• (the gateway listed no models)</div>';
-  box.innerHTML = `<div>external brain catalogue — ${esc(r.data.gateway || "big-llm")} · ${models.length} model(s)</div>${rows}`
+  const rows = models.map(x => `<div>—â‚¬Â¢ ${esc(typeof x === "string" ? x : (x.id || JSON.stringify(x)))}</div>`).join("")
+    || '<div>—â‚¬Â¢ (the gateway listed no models)</div>';
+  box.innerHTML = `<div>external brain catalogue —â‚¬â€ ${esc(r.data.gateway || "big-llm")} Ã‚Â· ${models.length} model(s)</div>${rows}`
     + `<div class="cand">the gateway routes model requests; it never grants execution authority</div>`;
 }
 
-async function suspend(id) { try { await api("POST", `/v1/members/${id}/suspend`, {}); refresh(); } catch (e) { alert(degradeMsg(e)); } }
-async function revive(id) { try { await api("POST", `/v1/members/${id}/revive`, {}); refresh(); } catch (e) { alert(degradeMsg(e)); } }
-async function hb(id) { try { await api("POST", `/v1/members/${id}/heartbeat`, { presence: "online" }); refresh(); } catch (e) { alert(degradeMsg(e)); } }
-async function envState(id, s) { try { await api("POST", `/v1/environments/${id}/state`, { state: s }); refresh(); } catch (e) { alert(degradeMsg(e)); } }
+async function suspend(id) { try { await api("POST", `/v1/members/${id}/suspend`, {}); refresh(); } catch (e) { toast(degradeMsg(e)); } }
+async function revive(id) { try { await api("POST", `/v1/members/${id}/revive`, {}); refresh(); } catch (e) { toast(degradeMsg(e)); } }
+async function hb(id) { try { await api("POST", `/v1/members/${id}/heartbeat`, { presence: "online" }); refresh(); } catch (e) { toast(degradeMsg(e)); } }
+async function envState(id, s) { try { await api("POST", `/v1/environments/${id}/state`, { state: s }); refresh(); } catch (e) { toast(degradeMsg(e)); } }
 async function createTask() {
   try {
     const { data } = await api("POST", "/v1/tasks", { title: $("#tTitle").value, capability_required: $("#tCap").value,
       requester_id: $("#tReq").value, description: $("#tDesc").value });
     const cands = data && Array.isArray(data.candidates) ? data.candidates : [];
     if (cands.length && data.id) state.cand[data.id] = cands;
-    const sug = cands.length && !data.id ? " · suggested: " + cands.map(c => c.name).join(", ") : "";
-    note("#tErr", "task created ✓" + sug, true); refresh();
+    const sug = cands.length && !data.id ? " Ã‚Â· suggested: " + cands.map(c => c.name).join(", ") : "";
+    note("#tErr", "task created —Å“â€œ" + sug, true); refresh();
   } catch (e) { note("#tErr", degradeMsg(e)); }
 }
 async function task(id, action) {
   try {
     const body = {};
     if (action === "assign") body.member_id = $(`#asg_${id}`).value;
-    if (action === "complete") body.result = prompt("result?") || "";
-    if (action === "fail") body.reason = prompt("why fail?") || "";
+    // NO popups, ever: a dialog freezes the whole page. complete/fail carry
+    // the inline per-task input when the row has one, else an honest default
+    const inp = document.getElementById(`tasknote_${id}`);
+    const txt = inp ? inp.value.trim() : "";
+    if (action === "complete") body.result = txt || "(completed via Control Centre)";
+    if (action === "fail") body.reason = txt || "(failed via Control Centre —â‚¬â€ no reason given)";
     await api("POST", `/v1/tasks/${id}/${action}`, body);
     refresh(); railRefresh();
-  } catch (e) { alert(degradeMsg(e)); }
+  } catch (e) { toast(degradeMsg(e)); }
 }
 async function sendMessage() {
   try {
@@ -1250,7 +1316,7 @@ async function sendMessage() {
     try { payload = JSON.parse($("#msgPayload").value || "{}"); } catch { }
     await api("POST", "/v1/messages", { from: $("#msgFrom").value, to: $("#msgTo").value,
       type: $("#msgType").value, payload });
-    note("#msgErr", "accepted ✓", true); refresh();
+    note("#msgErr", "accepted —Å“â€œ", true); refresh();
   } catch (e) { note("#msgErr", degradeMsg(e)); }
 }
 async function grant() {
@@ -1259,10 +1325,10 @@ async function grant() {
     refresh();
   } catch (e) { note("#pErr", degradeMsg(e)); }
 }
-async function delPerm(id) { try { await api("DELETE", `/v1/permissions/${id}`, {}); refresh(); } catch (e) { alert(degradeMsg(e)); } }
+async function delPerm(id) { try { await api("DELETE", `/v1/permissions/${id}`, {}); refresh(); } catch (e) { toast(degradeMsg(e)); } }
 async function decideApproval(id, decision) {
   const btns = ["apok_" + id, "apno_" + id].map(x => document.getElementById(x));
-  // the note rides on the row's inline input — the evidence field: protected
+  // the note rides on the row's inline input —â‚¬â€ the evidence field: protected
   // principles REFUSE approvals decided without one
   const noteEl = document.getElementById("apnote_" + id);
   const note = noteEl ? noteEl.value.trim() : "";
@@ -1288,10 +1354,10 @@ async function proposeRule() {
   if (!title || !needle) { if (out) out.textContent = "title and the exact enforcement text are required"; return; }
   try {
     const { status, data } = await api("POST", "/v1/constitution/propose",
-      { kind, title, text: title + " — " + needle, needle, applies_to });
+      { kind, title, text: title + " —â‚¬â€ " + needle, needle, applies_to });
     if (out) out.style.color = "var(--em)";
     if (out) out.textContent = status === 201
-      ? `proposed — approval ${data.approval_id || ""} is pending; it becomes law only when approved`
+      ? `proposed —â‚¬â€ approval ${data.approval_id || ""} is pending; it becomes law only when approved`
       : (data.error || `refused (${status})`);
     refresh();
   } catch (e) {
@@ -1323,33 +1389,37 @@ async function contribute() {
       tags: $("#kTags").value.split(",").map(s => s.trim()).filter(Boolean) };
     if ($("#kSup").value.trim()) body.supersedes = $("#kSup").value.trim();
     await api("POST", "/v1/knowledge", body);
-    note("#kErr", "contributed ✓", true); refresh();
+    note("#kErr", "contributed —Å“â€œ", true); refresh();
   } catch (e) { note("#kErr", degradeMsg(e)); }
 }
 async function know(id, action) {
   try {
-    const note_ = prompt(action + " — note?") || "";
-    await api("POST", `/v1/knowledge/${id}/${action}`, { note: note_ });
+    // no popups: supersede/challenge ride with an honest inline note
+    await api("POST", `/v1/knowledge/${id}/${action}`, { note: `${action} via Control Centre` });
     refresh();
-  } catch (e) { alert(degradeMsg(e)); }
+  } catch (e) { toast(degradeMsg(e)); }
 }
-// contracts — lifecycle · evidence · delegation · chartering
+// contracts —â‚¬â€ lifecycle Ã‚Â· evidence Ã‚Â· delegation Ã‚Â· chartering
 async function contractAction(id, action) {
   const body = {};
-  if (action === "breach") { const r = prompt("breach reason?"); if (r === null) return; body.reason = r; }
-  if (action === "evidence") { const r = prompt("evidence item?"); if (r === null || !r.trim()) return; body.item = r.trim(); }
+  // NO popups, ever —â‚¬â€ a dialog freezes the page. breach/evidence read the
+  // contract detail's inline input when present, else honest defaults
+  const inp = document.getElementById(`cnote_${id}`);
+  const txt = inp ? inp.value.trim() : "";
+  if (action === "breach") body.reason = txt || "(breached via Control Centre —â‚¬â€ no reason given)";
+  if (action === "evidence") body.item = txt || "(evidence added via Control Centre)";
   try {
     const r = await api("POST", `/v1/contracts/${id}/${action}`, body, true);
     if (!r.ok) {
       const el = document.getElementById("cact_" + id);
       if (el) { el.textContent = errOf(r); }
-      else alert(errOf(r));
+      else toast(errOf(r));
       return;
     }
     refresh(); railRefresh();
   } catch (e) {
     const el = document.getElementById("cact_" + id);
-    if (el) el.textContent = degradeMsg(e); else alert(degradeMsg(e));
+    if (el) el.textContent = degradeMsg(e); else toast(degradeMsg(e));
   }
 }
 async function contractDelegate(id) {
@@ -1359,8 +1429,8 @@ async function contractDelegate(id) {
   try {
     const r = await api("POST", `/v1/contracts/${id}/delegate`, body, true);
     const verdict = r.ok
-      ? `✓ delegated — ${esc(JSON.stringify(r.data).slice(0, 140))}`
-      : `✗ ${r.status} — ${esc(errOf(r))}`;
+      ? `—Å“â€œ delegated —â‚¬â€ ${esc(JSON.stringify(r.data).slice(0, 140))}`
+      : `—Å“â€” ${r.status} —â‚¬â€ ${esc(errOf(r))}`;
     state.cdVerdict = { id, ok: r.ok, text: verdict };
     if (out) { out.textContent = ""; out.innerHTML = `<span style="color:${r.ok ? "var(--em)" : "var(--red)"}">${verdict}</span>`; }
   } catch (e) { if (out) out.textContent = degradeMsg(e); }
@@ -1379,7 +1449,7 @@ async function newContract(kindOverride) {
       completion: g("#cDone"),
     };
     await api("POST", "/v1/contracts", body);
-    note("#cErr", "contract chartered ✓ (draft — activate it when ready)", true);
+    note("#cErr", "contract chartered —Å“â€œ (draft —â‚¬â€ activate it when ready)", true);
     refresh(); railRefresh();
   } catch (e) { note("#cErr", degradeMsg(e)); }
 }
@@ -1395,7 +1465,7 @@ function openSettings() {
   $("#settingsModal").classList.remove("hidden");
 }
 function closeSettings() { $("#settingsModal").classList.add("hidden"); }
-// the modal obeys Escape, an outside click, and delegated buttons —
+// the modal obeys Escape, an outside click, and delegated buttons —â‚¬â€
 // inline onclick wiring proved fragile on the operator's machine
 document.addEventListener("keydown", e => {
   if (e.key === "Escape") { const m = document.querySelector("#settingsModal"); if (m && !m.classList.contains("hidden")) m.classList.add("hidden"); }
@@ -1424,11 +1494,17 @@ function saveToken() {
   refresh(); railRefresh();
 }
 function tokState() {
-  if (state.token) { $("#tokState").textContent = "● admin token set"; return; }
-  // loopback trust: on the sovereign host no token is needed — prove it
-  tget("/v1/stats").then(r => {
-    $("#tokState").textContent = r.ok ? "● admin by this machine" : "○ no token — admin lanes dim";
-  }).catch(() => { $("#tokState").textContent = "○ no token — admin lanes dim"; });
+  // on the sovereign host the token is irrelevant —â‚¬â€ the machine's trust is
+  // the credential; prove it live and say so
+  if (onSovereignHost()) {
+    tget("/v1/stats").then(r => {
+      $("#tokState").textContent = r.ok ? "—â€”Â admin by this machine"
+        : "—â€”â€¹ the collective is not answering";
+    }).catch(() => { $("#tokState").textContent = "—â€”â€¹ the collective is not answering"; });
+    return;
+  }
+  if (state.token) { $("#tokState").textContent = "—â€”Â admin token set"; return; }
+  $("#tokState").textContent = "—â€”â€¹ no token —â‚¬â€ admin lanes dim";
 }
 
 // ---------------- shell ----------------
@@ -1437,7 +1513,7 @@ async function refresh() { try { await views[state.view](); } catch (e) {
 function go(v) {
   if (v === "settings") { openSettings(); return; }
   state.view = v; state.stick = false;
-  location.hash = v; // deep-linkable screens — the organ taught us why
+  location.hash = v; // deep-linkable screens —â‚¬â€ the organ taught us why
   document.querySelectorAll("#nav button.screen").forEach(x => x.classList.toggle("on", x.dataset.v === v));
   refresh();
   if (v !== "collective") setLane("");
@@ -1449,26 +1525,29 @@ window.addEventListener("hashchange", () => {
 document.querySelectorAll("#nav button[data-v]").forEach(b => b.onclick = () => go(b.dataset.v));
 $("#cmdForm").addEventListener("submit", e => { e.preventDefault(); legionSay($("#cmdIn").value); });
 tokState();
-// land on the screen the URL names (/#evidence deep link)
+// land on the screen the URL names (/#evidence deep link); #settings opens
+// the settings modal — deep-linkable like every screen
 {
   const v = location.hash.slice(1);
   if (["work", "members", "contracts", "evidence"].includes(v)) go(v);
+  if (v === "settings") { openSettings(); history.replaceState(null, "", location.pathname); }
 }
 refresh();
 railRefresh();
 const es = new EventSource("/v1/events");
 // a burst of change events (contract waves, gate runs) means dozens of
-// refreshes in the same second — debounce to one trailing refresh
+// refreshes in the same second —â‚¬â€ debounce to one trailing refresh
 let refreshTimer = null, railTimer = null;
 es.addEventListener("change", () => {
   $("#liveDot").classList.remove("off"); $("#liveTxt").textContent = "collective online";
   clearTimeout(refreshTimer); refreshTimer = setTimeout(refresh, 250);
   clearTimeout(railTimer); railTimer = setTimeout(railRefresh, 400);
 });
-es.onerror = () => { $("#liveDot").classList.add("off"); $("#liveTxt").textContent = "reconnecting…"; };
+es.onerror = () => { $("#liveDot").classList.add("off"); $("#liveTxt").textContent = "reconnecting—â‚¬Â¦"; };
 es.onopen = () => { $("#liveDot").classList.remove("off"); $("#liveTxt").textContent = "collective online"; };
 setInterval(railRefresh, 8000);
 setInterval(() => { if (state.view === "evidence") refresh(); }, 10000);
+bootProbe("script-end");
 </script>
 </body>
 </html>

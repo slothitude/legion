@@ -27,14 +27,80 @@ Usage:
   python monkey_member.py inbox --home ... --url ...
 """
 import argparse
+import http.client
 import json
 import os
 import sys
+import threading
 import time
+import urllib.parse
 import urllib.request
 import urllib.error
 
 STATE_FILE = "legion_member.json"
+
+
+class SseWake:
+    """The inbox subscription (§2.5/2.6 bus tail): a background reader on the
+    node's SSE stream (GET /v1/events). Any event naming this member (or any
+    message event) trips the wake flag, so the daemon's mailbox poll runs
+    IMMEDIATELY instead of waiting out the interval. The poll itself stays the
+    correctness backstop — `since=` remains the truth; SSE is only the bell."""
+
+    def __init__(self, url, member_id):
+        self.wake = threading.Event()
+        self.member_id = member_id
+        u = urllib.parse.urlparse(url)
+        self.host = u.hostname or "127.0.0.1"
+        self.port = u.port or 80
+        self.stop = threading.Event()
+        self.thread = threading.Thread(target=self._run, daemon=True)
+
+    def start(self):
+        self.thread.start()
+
+    def _run(self):
+        backoff = 1
+        while not self.stop.is_set():
+            try:
+                conn = http.client.HTTPConnection(self.host, self.port, timeout=180)
+                conn.request("GET", "/v1/events",
+                             headers={"Accept": "text/event-stream"})
+                resp = conn.getresponse()
+                if resp.status != 200:
+                    raise OSError(f"sse status {resp.status}")
+                buf = b""
+                backoff = 1
+                while not self.stop.is_set():
+                    chunk = resp.read1(4096)
+                    if not chunk:
+                        break
+                    buf += chunk
+                    while b"\n" in buf:
+                        line, buf = buf.split(b"\n", 1)
+                        text = line.decode("utf-8", "replace").strip()
+                        if text.startswith("data:") and self.member_id in text:
+                            self.wake.set()
+            except Exception:
+                # honest fallback: the poll alone still delivers, just slower
+                self.stop.wait(backoff)
+                backoff = min(backoff * 2, 30)
+            finally:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+
+    def wait(self, seconds):
+        """Sleep the interval, or return early when mail may have arrived."""
+        tripped = self.wake.wait(seconds)
+        if tripped:
+            self.wake.clear()
+        return tripped
+
+    def halt(self):
+        self.stop.set()
+        self.wake.set()
 
 
 def load_state(home):
@@ -102,6 +168,10 @@ def cmd_daemon(a):
     state = load_state(a.home)
     print(f"[monkey-member] {state['name']} ({state['member_id']}) joining {state['url']}")
     seen = 0
+    wake = SseWake(state["url"], state["member_id"])
+    if not a.no_sse:
+        wake.start()
+        print("[monkey-member] inbox subscription live (sse-assisted wake)")
     while True:
         ok, out = heartbeat(state, a.presence)
         if not ok:
@@ -115,7 +185,10 @@ def cmd_daemon(a):
             if out.get("presence") in ("revoked", "suspended"):
                 print(f"[monkey-member] administrative state {out.get('presence')} — standing down")
                 sys.exit(2)
-        # mailbox poll (receive messages)
+        # mailbox receive: the SSE bell wakes us early; the poll is the truth
+        woken = wake.wait(a.interval)
+        if woken:
+            print("[monkey-member] inbox bell — checking mail now")
         status, inbox = call(state["url"], "GET",
                              f"/v1/messages?to={state['member_id']}&since={seen}",
                              state["credential"])
@@ -123,7 +196,6 @@ def cmd_daemon(a):
             seen = max(seen, m.get("seq", seen))
             print(f"[monkey-member] mail from {m.get('from')} [{m.get('type')}]: "
                   f"{json.dumps(m.get('payload', {}))[:120]}")
-        time.sleep(a.interval)
 
 
 def cmd_send(a):
@@ -149,6 +221,9 @@ def cmd_inbox(a):
 
 
 def main():
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
     p = argparse.ArgumentParser(description="LEGION assimilation connector for Monkey instances")
     sub = p.add_subparsers(dest="cmd", required=True)
 
@@ -169,6 +244,8 @@ def main():
     d.add_argument("--presence", default="online",
                    choices=["online", "busy", "idle", "unavailable"])
     d.add_argument("--interval", type=float, default=30.0)
+    d.add_argument("--no-sse", action="store_true",
+                   help="disable the SSE inbox bell (poll-only delivery)")
 
     s = sub.add_parser("send")
     s.add_argument("--url", default="http://127.0.0.1:8601")

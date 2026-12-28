@@ -4776,8 +4776,15 @@ fn handle_client(shared: Arc<Shared>, mut stream: TcpStream) {
                                                     "transport": transport_state(&shared) }));
         }
         ("GET", "/") | ("GET", "/index.html") => {
-            respond(&mut stream, "200 OK", "text/html; charset=utf-8",
-                    include_str!("../ui/index.html").as_bytes());
+            // ?settings=1 — the server itself un-hides the settings modal
+            // (no client JS in the path): the operator's direct route to authority
+            let html = if target.contains("settings=1") {
+                include_str!("../ui/index.html")
+                    .replace("class=\"modal-back hidden\"", "class=\"modal-back\"")
+            } else {
+                include_str!("../ui/index.html").to_string()
+            };
+            respond(&mut stream, "200 OK", "text/html; charset=utf-8", html.as_bytes());
         }
         ("GET", "/emblem.png") => {
             respond(&mut stream, "200 OK", "image/png", include_bytes!("../assets/legion_icon_512.png"));
