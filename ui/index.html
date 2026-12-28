@@ -124,9 +124,6 @@
           border-radius:7px; padding:7px 10px; width:240px; font-size:12px}
   .err{color:var(--red); font-size:12px; margin-top:6px; min-height:15px}
   .hidden{display:none}
-  /* the close law: .hidden must beat .modal-back's display:flex — without
-     this the Settings popup is unclosable (the operator locked out for hours) */
-  .modal-back.hidden{display:none !important}
   /* ---- LEGION's voice (the conversation) ---- */
   .says{display:flex; flex-direction:column; gap:10px; margin:4px 0 10px}
   .say{max-width:80%; padding:9px 13px; border-radius:10px; font-size:13px; white-space:pre-wrap}
@@ -195,11 +192,15 @@
   .pill.c-fulfilled{color:var(--em); background:var(--em-ink); font-weight:700}
   .pill.c-suspended{color:var(--amber); background:#3a2f1c}
   /* ---- settings modal ---- */
-  .modal-back{position:fixed; inset:0; background:rgba(10,12,12,.6); display:flex;
-              align-items:center; justify-content:center; z-index:50}
   .modal{background:var(--panel); border:1px solid var(--line); border-radius:12px;
          padding:18px 20px; width:min(600px,92vw); max-height:86vh; overflow:auto}
   .modal .m-actions{display:flex; gap:8px; margin-top:14px}
+  /* the hide rules live LAST in the cascade (review finding b): last-wins
+     beats .modal-back's display:flex without any !important */
+  .modal-back{position:fixed; inset:0; background:rgba(10,12,12,.6); display:flex;
+              align-items:center; justify-content:center; z-index:50}
+  .hidden{display:none}
+  .modal-back.hidden{display:none}
 </style>
 </head>
 <body>
@@ -256,6 +257,7 @@
     </table>
     <div class="m-actions">
       <button class="btn" onclick="saveToken()">save token</button>
+      <button class="btn ghost" onclick="forgetToken()">forget token</button>
       <button class="btn ghost" onclick="closeSettings()">close</button>
     </div>
   </div>
@@ -1505,6 +1507,18 @@ function tokState() {
   }
   if (state.token) { $("#tokState").textContent = "—â€”Â admin token set"; return; }
   $("#tokState").textContent = "—â€”â€¹ no token —â‚¬â€ admin lanes dim";
+}
+
+// review finding d: the logout the operator asked for — wipes the stored
+// token everywhere and re-probes honestly
+function forgetToken() {
+  state.token = "";
+  try { localStorage.removeItem("legion_token"); } catch (_) {}
+  $("#tokIn").value = "";
+  tokState();
+  toast("token forgotten — " + (onSovereignHost()
+    ? "this machine's trust is the credential"
+    : "admin lanes dim until a token is set"));
 }
 
 // ---------------- shell ----------------

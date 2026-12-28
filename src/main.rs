@@ -4769,6 +4769,31 @@ fn handle_client(shared: Arc<Shared>, mut stream: TcpStream) {
     let Ok((method, target, headers, body)) = read_request(&mut stream) else { return };
     let path = target.split('?').next().unwrap_or("/").to_string();
 
+    // THE CSRF WALL (review finding a): a hostile page in the operator's
+    // browser can fire simple cross-origin POSTs at loopback — loopback trust
+    // would grant them admin. Browsers always attach Origin on cross-origin
+    // requests; same-origin pages match the Host. A mismatched Origin is
+    // refused outright. Scripts, connectors and curl send no Origin and pass.
+    {
+        let origin = headers.iter().find(|(k, _)| k.eq_ignore_ascii_case("origin"))
+            .map(|(_, v)| v.trim().to_string());
+        let host = headers.iter().find(|(k, _)| k.eq_ignore_ascii_case("host"))
+            .map(|(_, v)| v.trim().to_string());
+        if let Some(origin) = origin {
+            let origin_host = origin.trim_start_matches("http://")
+                .trim_start_matches("https://")
+                .split('/').next().unwrap_or("").to_string();
+            let trusted = host.as_deref() == Some(origin_host.as_str())
+                || origin_host == "null" && false;
+            if !trusted {
+                respond_json(&mut stream, 403, &json!({
+                    "error": "cross-origin request refused (the CSRF wall)",
+                    "origin": origin, "expected_host": host }));
+                return;
+            }
+        }
+    }
+
     match (method.as_str(), path.as_str()) {
         ("GET", "/health") => {
             respond_json(&mut stream, 200, &json!({ "ok": true, "impl": "legion-core",
