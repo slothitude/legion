@@ -3841,13 +3841,33 @@ fn legion_say(shared: &Arc<Shared>, body: &Value) -> Result<TickOutcome> {
     }
     let brain = {
         let st = shared.store.lock().unwrap();
-        executive_find_brain_id(&st).and_then(|id| st.members.get(&id)
-            .map(|m| (id, m.name.clone())))
+        // the designation is authoritative — but you do not route the
+        // operator's voice through a corpse. Prefer the designated brain
+        // when it is ONLINE; otherwise any online 'executive' member;
+        // otherwise report the voice is asleep instead of a 90s stall.
+        let designated = executive_find_brain_id(&st).and_then(|id| {
+            st.members.get(&id).filter(|m| m.effective_presence() == "online")
+                .map(|m| (id, m.name.clone()))
+        });
+        designated.or_else(|| {
+            st.members.values()
+                .filter(|m| m.capabilities.contains(&"executive".to_string())
+                    && m.effective_presence() == "online")
+                .min_by_key(|m| m.name.clone())
+                .map(|m| (m.id.clone(), m.name.clone()))
+        })
     };
     let Some((brain_id, brain_name)) = brain else {
+        let asleep = {
+            let st = shared.store.lock().unwrap();
+            executive_find_brain_id(&st).and_then(|id|
+                st.members.get(&id).map(|m| m.name.clone()))
+        };
         return Ok(TickOutcome { ok: false, status: 409,
-            body: json!({ "ok": false, "error":
-                "Legion has no voice yet — assimilate a member with the 'executive' capability" }) });
+            body: json!({ "ok": false, "error": match asleep {
+                Some(n) => format!("the collective's voice '{n}' is not online — wake that mind (heartbeat) and speak again"),
+                None => "Legion has no voice yet — assimilate a member with the 'executive' capability".to_string(),
+            } }) });
     };
 
     // the same mail path as the executive tick: member.query to the brain

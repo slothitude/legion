@@ -1314,6 +1314,11 @@ function openSettings() {
   $("#settingsModal").classList.remove("hidden");
 }
 function closeSettings() { $("#settingsModal").classList.add("hidden"); }
+// the modal obeys Escape and an outside click — using it proved both missing
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && !$("#settingsModal").classList.contains("hidden")) closeSettings();
+});
+$("#settingsModal").addEventListener("mousedown", e => { if (e.target.id === "settingsModal") closeSettings(); });
 function saveToken() {
   state.token = $("#tokIn").value.trim();
   localStorage.setItem("legion_token", state.token);
@@ -1329,17 +1334,34 @@ async function refresh() { try { await views[state.view](); } catch (e) {
 function go(v) {
   if (v === "settings") { openSettings(); return; }
   state.view = v; state.stick = false;
+  location.hash = v; // deep-linkable screens — the organ taught us why
   document.querySelectorAll("#nav button.screen").forEach(x => x.classList.toggle("on", x.dataset.v === v));
   refresh();
   if (v !== "collective") setLane("");
 }
+window.addEventListener("hashchange", () => {
+  const v = location.hash.slice(1);
+  if (v && v !== state.view && ["collective", "work", "members", "contracts", "evidence"].includes(v)) go(v);
+});
 document.querySelectorAll("#nav button[data-v]").forEach(b => b.onclick = () => go(b.dataset.v));
 $("#cmdForm").addEventListener("submit", e => { e.preventDefault(); legionSay($("#cmdIn").value); });
 tokState();
+// land on the screen the URL names (/#evidence deep link)
+{
+  const v = location.hash.slice(1);
+  if (["work", "members", "contracts", "evidence"].includes(v)) go(v);
+}
 refresh();
 railRefresh();
 const es = new EventSource("/v1/events");
-es.addEventListener("change", () => { $("#liveDot").classList.remove("off"); $("#liveTxt").textContent = "collective online"; refresh(); railRefresh(); });
+// a burst of change events (contract waves, gate runs) means dozens of
+// refreshes in the same second — debounce to one trailing refresh
+let refreshTimer = null, railTimer = null;
+es.addEventListener("change", () => {
+  $("#liveDot").classList.remove("off"); $("#liveTxt").textContent = "collective online";
+  clearTimeout(refreshTimer); refreshTimer = setTimeout(refresh, 250);
+  clearTimeout(railTimer); railTimer = setTimeout(railRefresh, 400);
+});
 es.onerror = () => { $("#liveDot").classList.add("off"); $("#liveTxt").textContent = "reconnecting…"; };
 es.onopen = () => { $("#liveDot").classList.remove("off"); $("#liveTxt").textContent = "collective online"; };
 setInterval(railRefresh, 8000);
