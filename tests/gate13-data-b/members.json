@@ -1,10 +1,10 @@
 [
   {
-    "id": "m-e9bd7c533e49aaf4-dde01804-7c53",
+    "id": "m-d1d192ab8a912d6e-24c42f38-92ab",
     "name": "agent-messenger",
     "description": "LEGION Control Centre messaging",
     "member_type": "service",
-    "harness_id": "h-e8b09f2a63307cb7-dddfc9e4-9f2a",
+    "harness_id": "h-d0d261c3a0d5c4b6-24c3cf20-61c3",
     "model": "",
     "environment_id": "",
     "capabilities": [
@@ -13,9 +13,9 @@
     "endpoints": [],
     "presence_self": "registered",
     "admin_status": "",
-    "credential": "10f787ff34931c972995ec63aa7dbd085342649eeaeb29338a36de52b1890992",
+    "credential": "263f1e44f385909651fda651699738522bbeb9246895f5e36dcf237c450a05b6",
     "auth_identity": "",
-    "created_at": "2026-12-27T18:45:36Z",
+    "created_at": "2026-12-28T09:39:50Z",
     "last_heartbeat": 0.0,
     "parent_id": "",
     "fingerprint_sig": "",
@@ -29,11 +29,11 @@
     }
   },
   {
-    "id": "m-ea3a739c08eff224-dde05044-739c",
+    "id": "m-d2568b20d53344ad-24c43ed8-8b20",
     "name": "big-llm",
     "description": "big-llm web-brain gateway (7 lanes)",
     "member_type": "remote",
-    "harness_id": "h-e8b09f2a63307cb7-dddfc9e4-9f2a",
+    "harness_id": "h-d0d261c3a0d5c4b6-24c3cf20-61c3",
     "model": "",
     "environment_id": "",
     "capabilities": [
@@ -43,9 +43,9 @@
     "endpoints": [],
     "presence_self": "registered",
     "admin_status": "",
-    "credential": "81c612bfb98f440215fd5a6190cef46798a15c4529eb02ee98396b29bec8f177",
+    "credential": "4f7d51f3e118f930f5e087f0f2ef9d7c3a74d145f3dbacd9ff80c461f55d0447",
     "auth_identity": "",
-    "created_at": "2026-12-27T18:45:36Z",
+    "created_at": "2026-12-28T09:39:50Z",
     "last_heartbeat": 0.0,
     "parent_id": "",
     "fingerprint_sig": "",
@@ -59,11 +59,11 @@
     }
   },
   {
-    "id": "m-e93c7ec323e5e496-dde00350-7ec3",
+    "id": "m-d1516153e0b12490-24c3fe64-6153",
     "name": "monkey",
     "description": "The Monkey coding agent (minion-rs + tkinter GUI)",
     "member_type": "native",
-    "harness_id": "h-e8b09f2a63307cb7-dddfc9e4-9f2a",
+    "harness_id": "h-d0d261c3a0d5c4b6-24c3cf20-61c3",
     "model": "",
     "environment_id": "",
     "capabilities": [
@@ -74,9 +74,9 @@
     "endpoints": [],
     "presence_self": "registered",
     "admin_status": "",
-    "credential": "c44f365dafc0557d30a542fadbf738050fef89272bd19370e68e9e1a584eee04",
+    "credential": "d62dfde313754a2df76b2e76cb5587dde6be04ebb5eaddbda89b21bf4c5caec5",
     "auth_identity": "",
-    "created_at": "2026-12-27T18:45:36Z",
+    "created_at": "2026-12-28T09:39:50Z",
     "last_heartbeat": 0.0,
     "parent_id": "",
     "fingerprint_sig": "",

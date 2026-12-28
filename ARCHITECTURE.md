@@ -27,6 +27,34 @@ revision note and, for the five constitutional principles, an owner decision.
 4. **Authority is separate from intelligence.**
 5. **Every consequential action produces evidence.**
 
+### 8.6 The Constitution — IMPLEMENTED (rev 3.1, gate16)
+
+The five principles live in the node as `ConstitutionRule` records
+(`constitution.json`), seeded protected on first boot, plus a standing
+enforcement rule (`con-r1`: no destructive production operations, binding
+`delegate`). The machinery:
+
+- `Store::constitution_check(action, text)` — deterministic; prohibitions
+  (needle must be absent) and requirements (needle must be present) match
+  explicit `needle` substrings on `applies_to` route tags (`delegate`,
+  `member-admin`, `constitution`, `*`). Binds EVERY caller including admin;
+  first failure wins; the refusal names `constitution:<rule-id>`.
+- Wired into the delegation kernel (after contract prohibitions), the member
+  `admin_status` PATCH, and constitution propose/repeal itself — the law
+  binds its own amendment.
+- **Learning proposes**: `POST /v1/constitution/propose` (any authenticated
+  mind) and `/repeal` land in the approval queue as `constitution:` proposals
+  — never actions. **Approval enacts**: an approved proposal inserts the rule
+  (id `con-u*`, carrying its approval id and the decision note as evidence);
+  an approved repeal supersedes it, history preserved.
+- **Protected principles** (the five): a repeal approved WITHOUT an evidence
+  note is refused 403 `protected-principle` and the approval stays pending;
+  with evidence it is an owner decision.
+- GUI: the Contracts screen renders the law (protected ⚖ pills, binds tags,
+  superseded struck through), a propose form, and inline decision-note inputs
+  on the approval queue (no modal dialogs).
+- Gate: `tests/gate16_constitution.py` — 27/27 (`GATE-PASS: gate16`).
+
 ## 0a. The Army of Monkeys (member-template law)
 
 **Monkey is the agent implementation. A Monkey is an individual member.

@@ -269,7 +269,7 @@ const view = $("#view");
 const state = {
   view: "collective",
   token: localStorage.getItem("legion_token") || "",
-  cand: {}, apBusy: new Set(), exLast: null,
+  cand: {}, apBusy: new Set(), apSubjects: new Map(), exLast: null,
   cd: null, cdVerdict: null,          // open contract detail (contracts screen)
   says: [],                            // this session's conversation with LEGION
   people: [],                          // directory cache for name lookups
@@ -789,8 +789,9 @@ const views = {
 
   // ---- 4 · Contracts — governance as first-class workspace ---------------
   async contracts() {
-    const [conR, discR, execH] = await Promise.all([
+    const [conR, discR, execH, constR] = await Promise.all([
       tget("/v1/contracts"), tget("/v1/discovery"), tget("/v1/executive/history"),
+      tget("/v1/constitution"),
     ]);
     if (discR.ok && discR.items.length) state.people = discR.items;
     const opts = discR.items.map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join("");
@@ -798,9 +799,12 @@ const views = {
     const kindN = k => contracts.filter(c => c.kind === k).length;
     const ledger = execH.ok ? (execH.data.ledger || {}) : null;
     const caps = new Set(discR.items.flatMap(m => m.capabilities || []));
+    const conData = constR.ok && constR.data && typeof constR.data === "object" ? constR.data : null;
+    const cRules = conData ? (conData.rules || []) : [];
+    const cActive = conData ? cRules.filter(r => r.status === "active").length : null;
     // the seven governance areas, counted from real data where the node carries it
     const legend = [
-      ["Constitution", ledger ? ledger.records : null, "the charter & the chained ledger"],
+      ["Constitution", cActive != null ? cActive : (ledger ? ledger.records : null), "the governing law — the charter that binds everyone"],
       ["Membership", conR.ok ? kindN("membership") : null, "contracts of kind membership"],
       ["Capabilities", discR.ok ? caps.size : null, "distinct capabilities in the body"],
       ["Delegation", conR.ok ? contracts.filter(c => (c.participants || []).length).length : null, "contracts carrying delegates"],
@@ -808,6 +812,31 @@ const views = {
       ["Relationships", conR.ok ? kindN("relationship") : null, "contracts of kind relationship"],
       ["Operating Loops", conR.ok ? contracts.filter(c => c.parent_id).length : null, "child contracts — loops under projects"],
     ].map(([n, v, d]) => `<span class="pill" title="${esc(d)}">${esc(n)} <b>${v === null ? "—" : esc(v)}</b></span>`).join("");
+    // the constitution block: the law, readable by every mind
+    const ruleRow = r => r.status === "superseded"
+      ? `<tr class="mono" style="opacity:.45"><td>${esc(r.id)}</td><td><s>${esc(r.title)}</s></td>
+         <td>superseded ${esc((r.superseded_at || "").slice(0, 10))}</td></tr>`
+      : `<tr><td class="mono">${esc(r.id)}</td>
+         <td>${r.protected ? "⚖ " : ""}<b>${esc(r.title)}</b><div class="obj" style="opacity:.7">${esc(r.text)}</div></td>
+         <td><span class="pill">${esc(r.kind)}</span>${r.protected ? ' <span class="pill" title="changes only by owner decision with evidence">protected</span>' : ""}
+         <div class="mono" style="color:var(--faint);font-size:.75rem">binds: ${(r.applies_to || []).join(", ")}</div></td></tr>`;
+    const constBlock = !conData
+      ? `<div class="empty">${esc(constR.ok ? "this node carries no constitution yet" : authNote(constR.status))}</div>`
+      : `<details open><summary><h3 style="display:inline">The Constitution <span class="mono">${conData.active} active / ${conData.total}</span></h3>
+         <span class="mono" style="color:var(--faint)"> learning proposes · approval enacts · the law binds its own makers</span></summary>
+         <table><tr><th>Rule</th><th>Law</th><th>Kind</th></tr>
+         ${cRules.map(ruleRow).join("")}</table>
+         <form onsubmit="return false" style="margin-top:10px">
+           <span class="mono" style="color:var(--faint)">propose a rule (lands in the approval queue — it is not law until approved):</span>
+           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+             <select id="cPropKind"><option>prohibition</option><option>requirement</option></select>
+             <input id="cPropTitle" placeholder="title" style="width:200px">
+             <input id="cPropNeedle" placeholder="exact text to enforce (lowercase)" style="width:260px">
+             <select id="cPropApplies"><option>delegate</option><option>member-admin</option><option>constitution</option><option>*</option></select>
+             <button class="btn" onclick="proposeRule()">Propose</button>
+           </div>
+         </form>
+         <div class="err" id="cPropErr"></div></details>`;
     // master list: compact clickable cards; the full detail opens above
     let listHTML = "";
     if (conR.ok) {
@@ -877,6 +906,7 @@ const views = {
     view.innerHTML = `
       <h2>Contracts <small>authorised responsibility — why was this permitted? follow the delegates and the evidence</small></h2>
       <div class="legend">${legend}</div>
+      ${constBlock}
       ${detail}
       ${listHTML}
       <details class="drawer"><summary>Charter a contract</summary><div class="dbody">
@@ -914,6 +944,9 @@ const views = {
         ? "approvals need the admin token" : "approvals queue not available on this node yet"}</div>`;
     } else {
       const items = apR.items;
+      // the decide flow needs the subject to know a constitution decision
+      // (whose approve demands an evidence note) from an ordinary one
+      state.apSubjects = new Map(items.map(a => [a.id, a.subject]));
       const pend = items.filter(a => a.status === "pending");
       const dec = items.filter(a => a.status !== "pending");
       const stPillA = s => s === "approved" ? '<span class="pill online">approved</span>'
@@ -927,6 +960,7 @@ const views = {
         <td><b>${esc(a.subject)}</b><div class="mono" style="color:var(--faint)">${esc(a.detail)}</div></td>
         <td class="mono">${esc(a.created_at)}</td>
         <td><div class="row-actions">
+          <input id="apnote_${esc(a.id)}" placeholder="decision note / evidence" style="width:200px">
           <button class="btn" id="apok_${esc(a.id)}" ${dis(a.id)} onclick="decideApproval('${a.id}','approved')">Approve</button>
           <button class="btn danger" id="apno_${esc(a.id)}" ${dis(a.id)} onclick="decideApproval('${a.id}','denied')">Deny</button>
         </div><div class="err" id="aperr_${esc(a.id)}"></div></td></tr>`).join("")}
@@ -1209,10 +1243,14 @@ async function grant() {
 async function delPerm(id) { try { await api("DELETE", `/v1/permissions/${id}`, {}); refresh(); } catch (e) { alert(degradeMsg(e)); } }
 async function decideApproval(id, decision) {
   const btns = ["apok_" + id, "apno_" + id].map(x => document.getElementById(x));
+  // the note rides on the row's inline input — the evidence field: protected
+  // principles REFUSE approvals decided without one
+  const noteEl = document.getElementById("apnote_" + id);
+  const note = noteEl ? noteEl.value.trim() : "";
   btns.forEach(b => { if (b) b.disabled = true; });
   state.apBusy.add(id);
   try {
-    await api("POST", `/v1/approvals/${id}/decide`, { decision, note: "" });
+    await api("POST", `/v1/approvals/${id}/decide`, { decision, note });
     state.apBusy.delete(id);
     refresh(); railRefresh();
   } catch (e) {
@@ -1220,6 +1258,25 @@ async function decideApproval(id, decision) {
     btns.forEach(b => { if (b) b.disabled = false; });
     const el = document.getElementById("aperr_" + id);
     if (el) el.textContent = degradeMsg(e);
+  }
+}
+async function proposeRule() {
+  const kind = document.getElementById("cPropKind")?.value || "prohibition";
+  const title = (document.getElementById("cPropTitle")?.value || "").trim();
+  const needle = (document.getElementById("cPropNeedle")?.value || "").trim();
+  const applies_to = [document.getElementById("cPropApplies")?.value || "delegate"];
+  const out = document.getElementById("cPropErr");
+  if (!title || !needle) { if (out) out.textContent = "title and the exact enforcement text are required"; return; }
+  try {
+    const { status, data } = await api("POST", "/v1/constitution/propose",
+      { kind, title, text: title + " — " + needle, needle, applies_to });
+    if (out) out.style.color = "var(--em)";
+    if (out) out.textContent = status === 201
+      ? `proposed — approval ${data.approval_id || ""} is pending; it becomes law only when approved`
+      : (data.error || `refused (${status})`);
+    refresh();
+  } catch (e) {
+    if (out) { out.style.color = "var(--red)"; out.textContent = degradeMsg(e); }
   }
 }
 async function deliberate() {

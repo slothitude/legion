@@ -421,7 +421,127 @@ pub struct Approval {
     pub decided_at: String,
 }
 
-// ---- Contracts (contract-governance slice 1) --------------------------------
+// ---- The Constitution (8.6) --------------------------------------------------
+//
+// The governing law as CONTRACTS, subject to their own rules: the five
+// constitutional principles are seeded PROTECTED (an owner decision to
+// change), enforcement rules bind every caller including admin, the
+// collective's minds PROPOSE rules (learning), only an admin APPROVAL
+// enacts one, and amendment flows through the constitution's own
+// machinery — a rule can bind the constitution itself (applies_to
+// "constitution").
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ConstitutionRule {
+    pub id: String,
+    /// principle | prohibition | requirement
+    pub kind: String,
+    pub title: String,
+    pub text: String,
+    /// the exact lowercase substring the checker looks for (explicit, never
+    /// inferred — enforcement is deterministic, not linguistic)
+    pub needle: String,
+    /// route tags this rule binds: delegate | member-admin | constitution | *
+    pub applies_to: Vec<String>,
+    /// protected principles change only by owner decision WITH evidence
+    pub protected: bool,
+    /// active | superseded
+    pub status: String,
+    pub supersedes: String,
+    pub proposed_by: String,
+    pub enacted_by: String,
+    pub approval_id: String,
+    /// evidence link carried by the approval that enacted it (protected law)
+    pub evidence: String,
+    pub created_at: String,
+    pub superseded_at: String,
+}
+
+pub const CONSTITUTION_ACTIONS: [&str; 3] = ["delegate", "member-admin", "constitution"];
+
+impl Store {
+    fn seed_constitution() -> Vec<ConstitutionRule> {
+        let principles = [
+            ("One being, many minds",
+             "LEGION is one collective being expressed through many specialised members; a member is a mind of the whole, never an isolated tool."),
+            ("Everything is a contract",
+             "Every consequential responsibility is an authorised contract with boundaries — never an unrestricted instruction."),
+            ("Models are interchangeable resources",
+             "A model is a resource the collective schedules, not an identity; members survive model changes."),
+            ("Authority is separate from intelligence",
+             "No mind grants its own authority; authority flows from the owner through approvals and contracts."),
+            ("Every consequential action produces evidence",
+             "What the collective does is recorded, hash-chained, and checkable — no assertion without a receipt."),
+        ];
+        let now = "2026-12-28T00:00:00Z";
+        let mut v: Vec<ConstitutionRule> = principles.iter().enumerate()
+            .map(|(i, (title, text))| ConstitutionRule {
+                id: format!("con-p{}", i + 1),
+                kind: "principle".into(),
+                title: title.to_string(),
+                text: text.to_string(),
+                needle: String::new(),
+                applies_to: vec!["*".into()],
+                protected: true,
+                status: "active".into(),
+                supersedes: String::new(),
+                proposed_by: "owner".into(),
+                enacted_by: "seed".into(),
+                approval_id: String::new(),
+                evidence: "ARCHITECTURE.md rev3 — the five protected principles".into(),
+                created_at: now.into(),
+                superseded_at: String::new(),
+            })
+            .collect();
+        // one seed ENFORCEMENT rule so the machinery has a live law on day one:
+        // the kernel must refuse delegating destructive infrastructure work.
+        v.push(ConstitutionRule {
+            id: "con-r1".into(),
+            kind: "prohibition".into(),
+            title: "no destructive production operations".into(),
+            text: "no delegation may target the production database with destructive intent".into(),
+            needle: "production database".into(),
+            applies_to: vec!["delegate".into()],
+            protected: false,
+            status: "active".into(),
+            supersedes: String::new(),
+            proposed_by: "owner".into(),
+            enacted_by: "seed".into(),
+            approval_id: String::new(),
+            evidence: "the collective's first standing law".into(),
+            created_at: now.into(),
+            superseded_at: String::new(),
+        });
+        v
+    }
+
+    /// Deterministic constitution check: active rules whose applies_to covers
+    /// `action` are matched against `text` (prohibition: needle must be
+    /// ABSENT; requirement: needle must be PRESENT). First failure wins; the
+    /// error names the rule. Binds EVERY caller — admin included.
+    pub fn constitution_check(&self, action: &str, text: &str) -> Option<(String, String, String)> {
+        let lower = text.to_lowercase();
+        let mut rules: Vec<&ConstitutionRule> = self.constitution.values().collect();
+        rules.sort_by(|a, b| a.id.cmp(&b.id));
+        for r in rules {
+            if r.status != "active" || r.kind == "principle" || r.needle.is_empty() { continue; }
+            let binds = r.applies_to.iter().any(|a| a == "*" || a == action);
+            if !binds { continue; }
+            let violated = if r.kind == "prohibition" {
+                lower.contains(&r.needle.to_lowercase())
+            } else {
+                !lower.contains(&r.needle.to_lowercase())
+            };
+            if violated {
+                return Some((r.id.clone(), r.title.clone(),
+                    format!("{}: {}", r.kind, r.text)));
+            }
+        }
+        None
+    }
+}
+
+
 //
 // The EIC pattern applied to the collective: orchestration becomes contract
 // interpretation. A contract is an AUTHORISED RESPONSIBILITY with defined
@@ -550,6 +670,8 @@ pub struct Store {
     pub knowledge: HashMap<String, KnowledgeItem>,
     pub approvals: HashMap<String, Approval>,
     pub contracts: HashMap<String, Contract>,
+    /// 8.6 the constitution: governing rules as contracts, binding everyone
+    pub constitution: HashMap<String, ConstitutionRule>,
     pub audit: Vec<AuditEvent>,
     /// 7.3: pulled remote manifests, one per federated node url.
     pub federated: Vec<FederatedNode>,
@@ -579,6 +701,7 @@ impl Store {
             knowledge: Self::read_map(dir.join("knowledge.json"))?,
             approvals: Self::read_map(dir.join("approvals.json"))?,
             contracts: Self::read_map(dir.join("contracts.json"))?,
+            constitution: Self::read_map(dir.join("constitution.json"))?,
             audit: Self::read_audit(dir.join("audit.jsonl"))?,
             federated: Self::read_federated(dir.join("federated.json"))?,
             msg_seq: 0,
@@ -588,6 +711,15 @@ impl Store {
             evidence_tamper: None,
             evidence_legacy: 0,
         };
+        // 8.6: a fresh node WAKES WITH its constitution — the five protected
+        // principles plus the first standing enforcement rule. An existing
+        // constitution is never re-seeded (supersede chains must survive).
+        if st.constitution.is_empty() {
+            for r in Self::seed_constitution() {
+                st.constitution.insert(r.id.clone(), r);
+            }
+            st.write_constitution()?;
+        }
         // seq must RESUME above the stored history — a restart resetting the
         // counter to 0 would hand out seqs below old messages and make
         // since=<old-max> polls (connectors, bridges) permanently blind.
@@ -753,6 +885,12 @@ impl Store {
         let mut v: Vec<&Approval> = self.approvals.values().collect();
         v.sort_by(|a, b| b.created_at.cmp(&a.created_at));
         Self::write_map(self.dir.join("approvals.json"), v)
+    }
+
+    pub fn write_constitution(&self) -> Result<()> {
+        let mut v: Vec<&ConstitutionRule> = self.constitution.values().collect();
+        v.sort_by(|a, b| a.id.cmp(&b.id));
+        Self::write_map(self.dir.join("constitution.json"), v)
     }
 
     pub fn write_contracts(&self) -> Result<()> {

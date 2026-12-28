@@ -639,6 +639,13 @@ fn contract_delegate_kernel(
         return Err((403, format!(
             "denied (rule prohibition-hit): prohibition '{p}' matches this delegation — a prohibition cannot be overridden")));
     }
+    // ---- the CONSTITUTION binds here too (8.6): governing rules as
+    // contracts bind every delegation, admin included. First failure wins;
+    // the refusal names the constitutional rule.
+    if let Some((rid, title, law)) = st.constitution_check("delegate", &target_text) {
+        return Err((403, format!(
+            "denied (rule constitution:{rid} '{title}'): {law} — the constitution outranks the contract")));
+    }
     // ---- kernel passed: apply the delegation
     let (tid, created_new) = if task_id.is_empty() {
         if title.is_empty() {
@@ -719,8 +726,10 @@ fn handle_api(
     }
     let Some(principal) = authenticate(shared, headers).or_else(|| {
         // loopback trust: the operator ON this machine IS the sovereign.
-        // No login wall on their own host — the token still guards the LAN.
-        let loopback = stream.peer_addr().ok()
+        // ABSENT credentials only — a presented-but-wrong credential is a
+        // failed authentication (401 below), never a silent promotion.
+        let no_header = !headers.iter().any(|(k, _)| k.eq_ignore_ascii_case("authorization"));
+        let loopback = no_header && stream.peer_addr().ok()
             .map(|a| a.ip().is_loopback()).unwrap_or(false);
         if loopback { Some(Principal::Admin) } else { None }
     }) else {
@@ -833,7 +842,8 @@ fn handle_api(
         // a message grant to the target — default-deny still rules).
         ("POST", "chat", "completions", "") => {
             let Some(principal) = authenticate(shared, headers).or_else(|| {
-                let loopback = stream.peer_addr().ok()
+                let no_header = !headers.iter().any(|(k, _)| k.eq_ignore_ascii_case("authorization"));
+                let loopback = no_header && stream.peer_addr().ok()
                     .map(|a| a.ip().is_loopback()).unwrap_or(false);
                 if loopback { Some(Principal::Admin) } else { None }
             }) else {
@@ -980,6 +990,22 @@ fn handle_api(
                 err_json(stream, 404, "no such member");
                 return Ok(());
             }
+            // the constitution binds member-admin state changes — checked
+            // before the mutable borrow of the member record
+            if admin {
+                if let Some(s) = body_v.get("admin_status").and_then(|x| x.as_str()) {
+                    if !s.is_empty() && !store::ADMIN_STATES.contains(&s) {
+                        err_json(stream, 400, "admin_status must be suspended|revoked|failed or empty");
+                        return Ok(());
+                    }
+                    let probe = format!("{} {}", s, body_v);
+                    if let Some((rid, title, law)) = st.constitution_check("member-admin", &probe) {
+                        err_json(stream, 403, &format!(
+                            "denied (rule constitution:{rid} '{title}'): {law} — the constitution outranks the admin"));
+                        return Ok(());
+                    }
+                }
+            }
             if let Some(m) = st.members.get_mut(id) {
                 if let Some(s) = body_v.get("description").and_then(|x| x.as_str()) { m.description = s.into(); }
                 if let Some(s) = body_v.get("model").and_then(|x| x.as_str()) { m.model = s.into(); }
@@ -989,11 +1015,9 @@ fn handle_api(
                 }
                 if admin {
                     if let Some(s) = body_v.get("admin_status").and_then(|x| x.as_str()) {
-                        if !s.is_empty() && !store::ADMIN_STATES.contains(&s) {
-                            err_json(stream, 400, "admin_status must be suspended|revoked|failed or empty");
-                            return Ok(());
+                        if !s.is_empty() {
+                            m.admin_status = s.into();
                         }
-                        m.admin_status = s.into();
                     }
                     // MFS v1: personality is an admin-governed free-form trait
                     // map (feeds the fingerprint); a non-string value is
@@ -2591,6 +2615,114 @@ fn handle_api(
             }));
         }
         // ---- approvals (5.4): admin queue over approval.request mail ----------
+        // ---- the constitution (8.6): the law is readable by every mind ------
+        ("GET", "constitution", "", "") => {
+            let st = shared.store.lock().unwrap();
+            let mut rules: Vec<&store::ConstitutionRule> = st.constitution.values().collect();
+            rules.sort_by(|a, b| a.id.cmp(&b.id));
+            let items: Vec<Value> = rules.iter().map(|r| json!(r)).collect();
+            let active = rules.iter().filter(|r| r.status == "active").count();
+            respond_json(stream, 200, &json!({
+                "ok": true, "active": active, "total": items.len(), "rules": items,
+                "law": "the constitution binds every caller including admin; learning proposes, approval enacts"
+            }));
+        }
+        // learning proposes: any authenticated mind may propose a rule; it
+        // lands in the approval queue as a PROPOSAL, never an action
+        ("POST", "constitution", "propose", "") => {
+            let kind = body_v.get("kind").and_then(|x| x.as_str()).unwrap_or("").to_string();
+            let title = body_v.get("title").and_then(|x| x.as_str()).unwrap_or("").trim().to_string();
+            let text = body_v.get("text").and_then(|x| x.as_str()).unwrap_or("").trim().to_string();
+            let needle = body_v.get("needle").and_then(|x| x.as_str()).unwrap_or("").trim().to_string();
+            let applies_to: Vec<String> = body_v.get("applies_to").and_then(|x| x.as_array())
+                .map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect())
+                .unwrap_or_else(|| vec!["delegate".into()]);
+            let protected = body_v.get("protected").and_then(|x| x.as_bool()).unwrap_or(false);
+            if kind != "prohibition" && kind != "requirement" {
+                err_json(stream, 400, "kind must be prohibition|requirement");
+                return Ok(());
+            }
+            if title.is_empty() || needle.is_empty() {
+                err_json(stream, 400, "title and needle are required — enforcement is explicit, never inferred");
+                return Ok(());
+            }
+            if applies_to.iter().any(|a| !store::CONSTITUTION_ACTIONS.contains(&a.as_str()) && a != "*") {
+                err_json(stream, 400, "applies_to must draw from delegate|member-admin|constitution|*");
+                return Ok(());
+            }
+            let (proposer, mut st) = (principal_id(&principal).unwrap_or_else(|| "admin".into()), shared.store.lock().unwrap());
+            // the constitution binds its own amendment: a proposal that
+            // violates a live constitution rule is refused, naming the rule
+            let probe = format!("{title} {text} {needle}");
+            if let Some((rid, rtitle, law)) = st.constitution_check("constitution", &probe) {
+                err_json(stream, 403, &format!(
+                    "denied (rule constitution:{rid} '{rtitle}'): {law} — the constitution binds its own amendment"));
+                return Ok(());
+            }
+            let appr = store::Approval {
+                id: new_id("ap"),
+                from: proposer,
+                subject: format!("constitution: {title}"),
+                detail: json!({
+                    "op": "enact", "kind": kind, "title": title, "text": text,
+                    "needle": needle, "applies_to": applies_to, "protected": protected,
+                }).to_string(),
+                status: "pending".into(),
+                created_at: now_iso(),
+                decided_by: String::new(),
+                decided_at: String::new(),
+            };
+            let aid = appr.id.clone();
+            st.approvals.insert(aid.clone(), appr);
+            st.write_approvals()?;
+            st.audit("constitution-propose", &format!("rule proposed '{title}' (approval {aid}) — learning proposes, approval enacts"))?;
+            drop(st);
+            shared.bump();
+            respond_json(stream, 201, &json!({
+                "ok": true, "approval_id": aid,
+                "state": "proposed — inactive until an admin approves; the law is not a suggestion box, but it is also not a decree"
+            }));
+        }
+        // repeal flows through the same propose→approve gate
+        ("POST", "constitution", "repeal", "") => {
+            let rule_id = body_v.get("rule_id").and_then(|x| x.as_str()).unwrap_or("").to_string();
+            let reason = body_v.get("reason").and_then(|x| x.as_str()).unwrap_or("").trim().to_string();
+            let mut st = shared.store.lock().unwrap();
+            let Some(rule) = st.constitution.get(&rule_id).cloned() else {
+                err_json(stream, 404, "no such rule");
+                return Ok(());
+            };
+            if rule.status != "active" {
+                err_json(stream, 409, "rule is not active");
+                return Ok(());
+            }
+            if rule.protected && reason.is_empty() {
+                err_json(stream, 403, "protected principles require a stated owner reason (and evidence at decision time)");
+                return Ok(());
+            }
+            let proposer = principal_id(&principal).unwrap_or_else(|| "admin".into());
+            let appr = store::Approval {
+                id: new_id("ap"),
+                from: proposer,
+                subject: format!("constitution: repeal {rule_id} '{}'", rule.title),
+                detail: json!({
+                    "op": "repeal", "rule_id": rule_id, "reason": reason,
+                    "protected": rule.protected,
+                }).to_string(),
+                status: "pending".into(),
+                created_at: now_iso(),
+                decided_by: String::new(),
+                decided_at: String::new(),
+            };
+            let aid = appr.id.clone();
+            st.approvals.insert(aid.clone(), appr);
+            st.write_approvals()?;
+            st.audit("constitution-repeal-propose", &format!("repeal proposed for {rule_id} (approval {aid})"))?;
+            drop(st);
+            shared.bump();
+            respond_json(stream, 201, &json!({ "ok": true, "approval_id": aid, "state": "repeal proposed — nothing changes until approval" }));
+        }
+        // ---- approvals -------------------------------------------------------
         ("GET", "approvals", "", "") => {
             if !admin {
                 err_json(stream, 403, "admin only");
@@ -2630,6 +2762,72 @@ fn handle_api(
             a.decided_by = "admin".into();
             a.decided_at = now_iso();
             let (to, subject) = (a.from.clone(), a.subject.clone());
+            // ---- the constitution enactment gate (8.6): an approved
+            // "constitution:" approval ENACTS or REPEALS a rule. Protected
+            // rules demand evidence in the decision note — an owner decision
+            // without a receipt is not an owner decision.
+            let mut constitution_out: Option<Result<Value, (usize, String)>> = None;
+            if subject.starts_with("constitution:") {
+                let detail: Value = serde_json::from_str(&a.detail).unwrap_or(Value::Null);
+                let op = detail.get("op").and_then(|x| x.as_str()).unwrap_or("");
+                let protected = detail.get("protected").and_then(|x| x.as_bool()).unwrap_or(false);
+                if decision == "approved" && protected && !note.to_lowercase().contains("evidence") {
+                    a.status = "pending".into(); // the decision never happened
+                    a.decided_by = String::new();
+                    a.decided_at = String::new();
+                    st.write_approvals()?;
+                    st.audit("constitution-refused", &format!(
+                        "approval {id} ({subject}): protected-principle decision refused — no evidence cited"))?;
+                    err_json(stream, 403,
+                        "protected-principle: changing a protected principle requires the decision note to cite its evidence");
+                    return Ok(());
+                } else if decision == "approved" {
+                    match op {
+                        "enact" => {
+                            let rid = format!("con-u{}", &a.id[a.id.len().saturating_sub(6)..]);
+                            let rule = store::ConstitutionRule {
+                                id: rid.clone(),
+                                kind: detail.get("kind").and_then(|x| x.as_str()).unwrap_or("prohibition").into(),
+                                title: detail.get("title").and_then(|x| x.as_str()).unwrap_or("").into(),
+                                text: detail.get("text").and_then(|x| x.as_str()).unwrap_or("").into(),
+                                needle: detail.get("needle").and_then(|x| x.as_str()).unwrap_or("").into(),
+                                applies_to: detail.get("applies_to").and_then(|x| x.as_array())
+                                    .map(|arr| arr.iter().filter_map(|v| v.as_str().map(String::from)).collect())
+                                    .unwrap_or_else(|| vec!["delegate".into()]),
+                                protected,
+                                status: "active".into(),
+                                supersedes: detail.get("supersedes").and_then(|x| x.as_str()).unwrap_or("").into(),
+                                proposed_by: a.from.clone(),
+                                enacted_by: "admin".into(),
+                                approval_id: id.to_string(),
+                                evidence: note.clone(),
+                                created_at: now_iso(),
+                                superseded_at: String::new(),
+                            };
+                            let rid2 = rid.clone();
+                            let rtitle = rule.title.clone();
+                            st.constitution.insert(rid, rule);
+                            st.write_constitution()?;
+                            constitution_out = Some(Ok(json!({ "enacted": rid2, "title": rtitle })));
+                        }
+                        "repeal" => {
+                            let rule_id = detail.get("rule_id").and_then(|x| x.as_str()).unwrap_or("").to_string();
+                            if let Some(r) = st.constitution.get_mut(&rule_id) {
+                                r.status = "superseded".into();
+                                r.superseded_at = now_iso();
+                            }
+                            st.write_constitution()?;
+                            constitution_out = Some(Ok(json!({ "repealed": rule_id })));
+                        }
+                        _ => {}
+                    }
+                }
+                st.audit("constitution-decision", &format!(
+                    "approval {id} ({subject}) -> {decision}{}",
+                    constitution_out.as_ref()
+                        .map(|r| match r { Ok(v) => format!(" — {}", v), Err((_, e)) => format!(" — refused: {e}") })
+                        .unwrap_or_default()))?;
+            }
             st.write_approvals()?;
             st.audit("approval", &format!("approval {id} '{subject}' -> {decision}"))?;
             // the decision travels to the requester as mail from the seed
